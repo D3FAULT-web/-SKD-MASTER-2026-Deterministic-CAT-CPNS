@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "SKD MASTER 2026 — Secure Cloud Edition",
+  "short_name": "SKD Master",
+  "description": "Simulasi CAT SKD CPNS 2026 & Arsip Full SKD 2024 dengan Google OAuth PKCE dan 100% engine deterministik tanpa LLM.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0F2942",
+  "background_color": "#F4F6F9",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

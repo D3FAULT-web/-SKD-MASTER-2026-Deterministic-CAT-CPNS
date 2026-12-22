@@ -1,0 +1,6 @@
+{
+  "name": "SKD MASTER 2026 — Deterministic CAT CPNS",
+  "description": "Simulasi CAT SKD CPNS 2026 & Arsip Full SKD 2024 berbasis 100% engine deterministik tanpa LLM dengan integrasi Supabase & mode offline PWA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
