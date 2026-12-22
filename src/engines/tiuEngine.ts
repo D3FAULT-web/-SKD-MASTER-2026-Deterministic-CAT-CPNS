@@ -78,17 +78,95 @@ function buildUniqueStringOptions(
 }
 
 // ------------------------------------------------------------------
-// 1. TIU NUMERIK: BERHITUNG CEPAT
+// 1. TIU NUMERIK: BERHITUNG CEPAT (BKN TEXTBOOK STANDARD)
 // ------------------------------------------------------------------
+const BKN_SPECIAL_PERCENTAGES: Array<{
+  label: string;
+  fracNum: number;
+  fracDen: number;
+  fracLabel: string;
+}> = [
+  { label: '12,5%', fracNum: 1, fracDen: 8, fracLabel: '\\frac{1}{8}' },
+  { label: '25%', fracNum: 1, fracDen: 4, fracLabel: '\\frac{1}{4}' },
+  { label: '37,5%', fracNum: 3, fracDen: 8, fracLabel: '\\frac{3}{8}' },
+  { label: '62,5%', fracNum: 5, fracDen: 8, fracLabel: '\\frac{5}{8}' },
+  { label: '75%', fracNum: 3, fracDen: 4, fracLabel: '\\frac{3}{4}' },
+  { label: '87,5%', fracNum: 7, fracDen: 8, fracLabel: '\\frac{7}{8}' },
+  { label: '33\\frac{1}{3}%', fracNum: 1, fracDen: 3, fracLabel: '\\frac{1}{3}' },
+  { label: '66\\frac{2}{3}%', fracNum: 2, fracDen: 3, fracLabel: '\\frac{2}{3}' },
+  { label: '16\\frac{2}{3}%', fracNum: 1, fracDen: 6, fracLabel: '\\frac{1}{6}' },
+  { label: '20%', fracNum: 1, fracDen: 5, fracLabel: '\\frac{1}{5}' },
+  { label: '40%', fracNum: 2, fracDen: 5, fracLabel: '\\frac{2}{5}' },
+];
+
+const BKN_DENOMINATORS = [2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 20, 25] as const;
+
+function buildFractionDistractors(
+  rng: () => number,
+  ansNum: number,
+  ansDen: number,
+  mode: 'mixed' | 'proper' = 'mixed'
+): { options: { letter: OptionLetter; text: string }[]; correctLetter: OptionLetter } {
+  const fmt = mode === 'mixed' ? formatMixedFraction : formatFraction;
+  const g0 = gcd(ansNum, ansDen);
+  const sNum = ansNum / g0;
+  const sDen = ansDen / g0;
+  const correctText = fmt(sNum, sDen);
+
+  const rawCandidates = [
+    fmt(sNum + sDen, sDen),
+    fmt(Math.max(1, sNum - sDen), sDen),
+    fmt(sNum + 1, sDen),
+    fmt(Math.max(1, sNum - 1), sDen),
+    fmt(sNum + 2, sDen),
+    fmt(Math.max(1, sNum - 2), sDen),
+    fmt(sNum, sDen + 1),
+    fmt(sNum + sDen + 1, sDen),
+    fmt(Math.max(1, sNum + 1), Math.max(2, sDen - 1)),
+  ];
+  return buildUniqueStringOptions(rng, correctText, rawCandidates);
+}
+
 function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Curriculum): QuestionItem {
-  const mode = seedIndex % 4;
+  const mode = seedIndex % 5;
 
   if (mode === 0) {
-    // Aljabar (a^2 - b^2) / (a - b) + c
-    const b = randInt(rng, 11, 68);
-    const diff = randInt(rng, 4, 29);
+    // Aljabar identitas selisih kuadrat (termasuk pola tahun 2026² - 2024²)
+    const isYearPattern = seedIndex % 10 === 0;
+    const b = isYearPattern ? pickOne(rng, [2020, 2022, 2023, 2024, 2025]) : randInt(rng, 14, 98);
+    const diff = isYearPattern ? pickOne(rng, [1, 2, 3, 4]) : randInt(rng, 3, 24);
     const a = b + diff;
-    const c = randInt(rng, 10, 95);
+    const c = randInt(rng, 12, 95);
+
+    if (isYearPattern && seedIndex % 20 === 0) {
+      // Bentuk langsung (a² - b²) + c atau (a² - b²)/(a - b) - c
+      const ans = (a - b) * (a + b);
+      const { options, correctLetter } = buildUniqueNumericOptions(
+        rng,
+        ans,
+        (v) => v.toLocaleString('id-ID'),
+        [a + b - ans, -2 * diff, 2 * diff, 4, -4, 10, -10, diff * 10]
+      );
+      const stem = `Tanpa menghitung kuadrat secara manual, tentukan nilai eksak dari ${a}^{2} − ${b}^{2} = ...`;
+      return {
+        id: `tiu-alg-${curriculum}-${seedIndex}`,
+        content_hash: computeContentHash(['TIU', 'BERHITUNG_ALG_DIFF', `${a}`, `${b}`]),
+        curriculum: 'BOTH',
+        category: 'TIU',
+        subtopic: 'TIU Numerik · Berhitung Cepat',
+        difficulty: 'SEDANG',
+        stem,
+        options,
+        correct_letter: correctLetter,
+        explanation: `Gunakan identitas selisih kuadrat: a^{2} − b^{2} = (a − b) \\times (a + b). Diperoleh (${a} − ${b}) \\times (${a} + ${b}) = ${diff} \\times ${(a + b).toLocaleString('id-ID')} = ${ans.toLocaleString('id-ID')}.`,
+        fast_formula: `a^{2} − b^{2} = (a − b) \\times (a + b) = ${diff} \\times ${(a + b).toLocaleString('id-ID')} = ${ans.toLocaleString('id-ID')}.`,
+        trap_warning: `Jangan menguadratkan ${a}^{2} dan ${b}^{2} secara manual karena rawan salah hitung dan menyita waktu.`,
+        keyword_anchor: 'Pola Selisih Kuadrat a^{2} − b^{2}',
+        source_ref: 'Aljabar Eksak · Kisi-Kisi TIU Resmi',
+        engine_source: 'TIU_ENGINE',
+      };
+    }
+
     const ans = a + b + c;
     const { options, correctLetter } = buildUniqueNumericOptions(
       rng,
@@ -96,7 +174,7 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
       (v) => v.toLocaleString('id-ID'),
       [-2 * diff, -diff, -10, 10, diff, 2, -2, 12, -12]
     );
-    const stem = `Hitunglah nilai dari ((${a}² − ${b}²) / (${a} − ${b})) + ${c} = ...`;
+    const stem = `Hitunglah nilai dari \\frac{${a}^{2} − ${b}^{2}}{${a} − ${b}} + ${c} = ...`;
     return {
       id: `tiu-alg-${curriculum}-${seedIndex}`,
       content_hash: computeContentHash(['TIU', 'BERHITUNG_ALG', `${a}`, `${b}`, `${c}`]),
@@ -107,72 +185,37 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
       stem,
       options,
       correct_letter: correctLetter,
-      explanation: `Gunakan identitas selisih kuadrat a² − b² = (a − b)(a + b). Maka (${a}² − ${b}²)/(${a} − ${b}) = ${a} + ${b} = ${a + b}. Ditambah ${c} hasilnya ${ans}.`,
-      fast_formula: `(a² − b²)/(a − b) langsung dicoret menjadi (a + b) = ${a} + ${b} = ${a + b}, lalu + ${c} = ${ans}.`,
-      trap_warning: `Jangan menguadratkan ${a}² dan ${b}² satu per satu karena membuang > 40 detik.`,
-      keyword_anchor: 'Identitas (a² − b²)/(a − b) = a + b',
+      explanation: `Uraikan pembilang dengan identitas a^{2} − b^{2} = (a − b)(a + b). Suku (${a} − ${b}) saling meniadakan sehingga \\frac{${a}^{2} − ${b}^{2}}{${a} − ${b}} = ${a} + ${b} = ${(a + b).toLocaleString('id-ID')}. Ditambah ${c} menghasilkan ${ans.toLocaleString('id-ID')}.`,
+      fast_formula: `\\frac{a^{2} − b^{2}}{a − b} langsung menjadi a + b = ${a} + ${b} = ${(a + b).toLocaleString('id-ID')}, lalu + ${c} = ${ans.toLocaleString('id-ID')}.`,
+      trap_warning: `Jangan menguadratkan ${a}^{2} dan ${b}^{2} satu per satu; langsung coret faktor (${a} − ${b}).`,
+      keyword_anchor: 'Identitas \\frac{a^{2} − b^{2}}{a − b} = a + b',
       source_ref: 'Aljabar Eksak · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
 
   if (mode === 1) {
-    // Pecahan campuran exact addition / subtraction
-    const w1 = randInt(rng, 1, 7);
-    const w2 = randInt(rng, 1, 6);
-    const d1 = pickOne(rng, [2, 3, 4, 5, 6, 8]);
-    const d2 = pickOne(rng, [3, 4, 5, 6, 8, 10]);
+    // Pecahan campuran dengan penyebut resmi BKN & penyederhanaan FPB
+    const d1 = pickOne(rng, BKN_DENOMINATORS.slice(0, 8)); // 2,3,4,5,6,8,9,10
+    const d2 = pickOne(rng, [2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 20, 25].filter((d) => d !== d1 || d1 <= 6));
     const n1 = randInt(rng, 1, d1 - 1);
     const n2 = randInt(rng, 1, d2 - 1);
-    const op = seedIndex % 8 === 1 ? '+' : '-';
-    const val1 = w1 * d1 + n1;
-    const val2 = w2 * d2 + n2;
-    const commonDen = d1 * d2;
-    let resNum = op === '+' ? val1 * d2 + val2 * d1 : val1 * d2 - val2 * d1;
-    if (resNum <= 0) {
-      resNum = Math.abs(resNum) + commonDen;
-      const stemAlt = `Tentukan hasil sederhana dari ${w2} ${n2}/${d2} + ${w1} ${n1}/${d1} = ...`;
-      const sumNum = val2 * d1 + val1 * d2;
-      const g = gcd(sumNum, commonDen);
-      const ansText = formatMixedFraction(sumNum / g, commonDen / g);
-      const distractors = [
-        formatMixedFraction(sumNum + commonDen, commonDen),
-        formatMixedFraction(Math.max(1, sumNum - commonDen), commonDen),
-        formatMixedFraction(sumNum + d1, commonDen),
-        formatMixedFraction(Math.max(1, sumNum - d2), commonDen),
-        formatFraction(sumNum, commonDen + 1),
-      ];
-      const { options, correctLetter } = buildUniqueStringOptions(rng, ansText, distractors);
-      return {
-        id: `tiu-pec-${curriculum}-${seedIndex}`,
-        content_hash: computeContentHash(['TIU', 'PECAHAN_ADD', `${w1}`, `${n1}`, `${d1}`, `${w2}`, `${n2}`, `${d2}`]),
-        curriculum: 'BOTH',
-        category: 'TIU',
-        subtopic: 'TIU Numerik · Berhitung Cepat',
-        difficulty: 'SEDANG',
-        stem: stemAlt,
-        options,
-        correct_letter: correctLetter,
-        explanation: `Jumlahkan bilangan bulat (${w2} + ${w1} = ${w1 + w2}) dan pecahan (${n2}/${d2} + ${n1}/${d1} = ${n2 * d1 + n1 * d2}/${commonDen}), lalu sederhanakan menjadi ${ansText}.`,
-        fast_formula: `Pisahkan bagian bulat + pecahan, samakan penyebut ${commonDen}, lalu sederhanakan dengan FPB ${g}.`,
-        trap_warning: 'Jangan langsung menjumlahkan pembilang dengan pembilang tanpa menyamakan penyebut.',
-        keyword_anchor: 'Penjumlahan Pecahan Campuran',
-        source_ref: 'Aritmetika Pecahan · Kisi-Kisi TIU Resmi',
-        engine_source: 'TIU_ENGINE',
-      };
-    }
+    const w1 = randInt(rng, 1, 6);
+    const w2 = randInt(rng, 1, 5);
+    const commonDen = (d1 * d2) / gcd(d1, d2);
+    const val1 = (w1 * d1 + n1) * (commonDen / d1);
+    const val2 = (w2 * d2 + n2) * (commonDen / d2);
 
+    const trySub = seedIndex % 10 === 6 && val1 > val2;
+    const op = trySub ? '−' : '+';
+    const resNum = trySub ? val1 - val2 : val1 + val2;
     const g = gcd(resNum, commonDen);
     const ansText = formatMixedFraction(resNum / g, commonDen / g);
-    const distractors = [
-      formatMixedFraction(resNum + commonDen, commonDen),
-      formatMixedFraction(Math.max(1, resNum - d1), commonDen),
-      formatMixedFraction(resNum + d2, commonDen),
-      formatMixedFraction(Math.max(1, resNum - commonDen), commonDen),
-      formatMixedFraction(resNum + Math.max(1, Math.floor(commonDen / 2)), commonDen),
-    ];
-    const { options, correctLetter } = buildUniqueStringOptions(rng, ansText, distractors);
-    const stem = `Hasil paling sederhana dari ${w1} ${n1}/${d1} ${op === '+' ? '+' : '−'} ${w2} ${n2}/${d2} adalah ...`;
+    const { options, correctLetter } = buildFractionDistractors(rng, resNum, commonDen, 'mixed');
+
+    const term1 = `\\mix{${w1}}{${n1}}{${d1}}`;
+    const term2 = `\\mix{${w2}}{${n2}}{${d2}}`;
+    const stem = `Hasil paling sederhana dari ${term1} ${op} ${term2} adalah ...`;
     return {
       id: `tiu-pec-${curriculum}-${seedIndex}`,
       content_hash: computeContentHash(['TIU', 'PECAHAN', op, `${w1}`, `${n1}`, `${d1}`, `${w2}`, `${n2}`, `${d2}`]),
@@ -183,9 +226,9 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
       stem,
       options,
       correct_letter: correctLetter,
-      explanation: `Ubah menjadi pecahan biasa: ${val1}/${d1} ${op === '+' ? '+' : '−'} ${val2}/${d2} = ${resNum}/${commonDen}. Sederhanakan dengan FPB ${g} diperoleh ${ansText}.`,
-      fast_formula: `Hitung bagian bulat dulu (${w1} ${op} ${w2}), baru selesaikan pecahan dengan kali silang penyebut ${commonDen}.`,
-      trap_warning: 'Pada pengurangan pecahan, pinjam 1 dari bilangan bulat bila pembilang pertama lebih kecil.',
+      explanation: `Ubah ke penyebut persekutuan terkecil (KPK = ${commonDen}): \\frac{${val1}}{${commonDen}} ${op} \\frac{${val2}}{${commonDen}} = \\frac{${resNum}}{${commonDen}}. Sederhanakan dengan FPB ${g} diperoleh ${ansText}.`,
+      fast_formula: `Pisahkan bilangan bulat (${w1} ${op} ${w2}), lalu hitung pecahan dengan KPK ${commonDen} dan sederhanakan memakai FPB ${g}.`,
+      trap_warning: 'Jangan langsung menjumlahkan atau mengurangkan pembilang tanpa menyamakan penyebut terlebih dahulu.',
       keyword_anchor: 'Pecahan Campuran & Penyederhanaan FPB',
       source_ref: 'Aritmetika Pecahan · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
@@ -193,21 +236,53 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
   }
 
   if (mode === 2) {
-    // Persentase bertingkat (chained percentages)
-    const p1 = pickOne(rng, [10, 12.5, 20, 25, 30, 40, 50]);
-    const p2 = pickOne(rng, [10, 20, 25, 40, 50]);
-    const base = pickOne(rng, [160, 240, 320, 400, 480, 600, 800, 960, 1200]);
-    const ans = Math.round(base * (p1 / 100) * (p2 / 100));
+    // Persentase istimewa BKN (12,5%, 37,5%, 62,5%, 33 1/3%, dll.) — hasil PASTI bulat!
+    const sp = pickOne(rng, BKN_SPECIAL_PERCENTAGES);
+    const multiplier = randInt(rng, 6, 38);
+    const step = sp.fracDen * (rng() < 0.5 ? 2 : 5);
+    const base = step * multiplier;
+    const ans = (base * sp.fracNum) / sp.fracDen;
+    const secondPct = pickOne(rng, [20, 25, 40, 50]);
+    const useChained = seedIndex % 10 === 2 && ans % (100 / gcd(100, secondPct)) === 0;
+
+    if (useChained) {
+      const chainedAns = (ans * secondPct) / 100;
+      const { options, correctLetter } = buildUniqueNumericOptions(
+        rng,
+        chainedAns,
+        (v) => v.toLocaleString('id-ID'),
+        [ans - chainedAns, 6, -6, 12, -12, 8, -8, 15, -15]
+      );
+      const stem = `Berapakah nilai dari ${sp.label} dari ${secondPct}% dari ${base.toLocaleString('id-ID')}?`;
+      return {
+        id: `tiu-pct-${curriculum}-${seedIndex}`,
+        content_hash: computeContentHash(['TIU', 'PERSEN_IST', sp.label, `${secondPct}`, `${base}`]),
+        curriculum: 'BOTH',
+        category: 'TIU',
+        subtopic: 'TIU Numerik · Berhitung Cepat',
+        difficulty: 'SEDANG',
+        stem,
+        options,
+        correct_letter: correctLetter,
+        explanation: `Ubah persen istimewa ke pecahan sederhana: ${sp.label} = ${sp.fracLabel} dan ${secondPct}% = ${formatFraction(secondPct, 100)}. Sehingga ${sp.fracLabel} \\times ${formatFraction(secondPct, 100)} \\times ${base.toLocaleString('id-ID')} = ${chainedAns.toLocaleString('id-ID')}.`,
+        fast_formula: `Ganti ${sp.label} menjadi ${sp.fracLabel}, lalu bagi langsung ${base.toLocaleString('id-ID')} sebelum dikalikan ${formatFraction(secondPct, 100)}.`,
+        trap_warning: 'Kata "dari" selalu berarti perkalian (×), bukan penjumlahan persentase.',
+        keyword_anchor: `Pecahan Istimewa: ${sp.label} = ${sp.fracLabel}`,
+        source_ref: 'Persentase Istimewa · Kisi-Kisi TIU Resmi',
+        engine_source: 'TIU_ENGINE',
+      };
+    }
+
     const { options, correctLetter } = buildUniqueNumericOptions(
       rng,
       ans,
       (v) => v.toLocaleString('id-ID'),
-      [Math.round(base * ((p1 + p2) / 100)) - ans, 8, -8, 12, -12, 20, -16, 4, -4]
+      [Math.round(base / sp.fracDen), -Math.round(base / sp.fracDen), 10, -10, 15, -15, 20, -20]
     );
-    const stem = `Berapakah nilai dari ${p1}% dari ${p2}% dari ${base.toLocaleString('id-ID')}?`;
+    const stem = `Nilai eksak dari ${sp.label} \\times ${base.toLocaleString('id-ID')} adalah ...`;
     return {
       id: `tiu-pct-${curriculum}-${seedIndex}`,
-      content_hash: computeContentHash(['TIU', 'PERSEN', `${p1}`, `${p2}`, `${base}`]),
+      content_hash: computeContentHash(['TIU', 'PERSEN_SINGLE', sp.label, `${base}`]),
       curriculum: 'BOTH',
       category: 'TIU',
       subtopic: 'TIU Numerik · Berhitung Cepat',
@@ -215,29 +290,68 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
       stem,
       options,
       correct_letter: correctLetter,
-      explanation: `${p1}% × ${p2}% × ${base} = (${p1}/100) × (${p2}/100) × ${base} = ${ans}.`,
-      fast_formula: `Ubah persen ke pecahan istimewa (${p1}% = ${formatFraction(Math.round(p1 * 8), 800)}, ${p2}% = ${formatFraction(p2, 100)}), lalu coret nol dengan ${base}.`,
-      trap_warning: 'Jangan menjumlahkan persentase bertingkat ("dari" artinya dikali, bukan ditambah).',
-      keyword_anchor: 'Kata "dari" = Perkalian Pecahan Istimewa',
-      source_ref: 'Persentase Bertingkat · Kisi-Kisi TIU Resmi',
+      explanation: `Konversi persen istimewa ${sp.label} = ${sp.fracLabel}. Maka ${sp.fracLabel} \\times ${base.toLocaleString('id-ID')} = ${sp.fracNum} \\times ${(base / sp.fracDen).toLocaleString('id-ID')} = ${ans.toLocaleString('id-ID')}.`,
+      fast_formula: `Hafalkan konversi: ${sp.label} = ${sp.fracLabel}. Bagi ${base.toLocaleString('id-ID')} dengan ${sp.fracDen}, lalu kalikan ${sp.fracNum}.`,
+      trap_warning: 'Hindari perkalian desimal panjang seperti 0,3333... atau 0,125 secara manual.',
+      keyword_anchor: `${sp.label} = ${sp.fracLabel}`,
+      source_ref: 'Persentase Istimewa · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
 
-  // Akar & Eksponen eksak
+  if (mode === 3) {
+    // Perkalian & pembagian pecahan tepat (simplified via gcd, zero floating decimals)
+    const d1 = pickOne(rng, [2, 3, 4, 5, 6, 8, 9, 10, 12]);
+    const n1 = randInt(rng, 1, d1 - 1);
+    const d2 = pickOne(rng, [2, 3, 4, 5, 6, 8, 10, 12, 15]);
+    const n2 = randInt(rng, 1, d2 - 1);
+    const w1 = randInt(rng, 1, 3);
+    const isDiv = seedIndex % 2 === 0;
+    const rawNum = isDiv ? (w1 * d1 + n1) * d2 : (w1 * d1 + n1) * n2;
+    const rawDen = isDiv ? d1 * n2 : d1 * d2;
+    const g = gcd(rawNum, rawDen);
+    const ansText = formatMixedFraction(rawNum / g, rawDen / g);
+    const { options, correctLetter } = buildFractionDistractors(rng, rawNum, rawDen, 'mixed');
+    const opSym = isDiv ? '\\div' : '\\times';
+    const stem = `Bentuk paling sederhana dari \\mix{${w1}}{${n1}}{${d1}} ${opSym} \\frac{${n2}}{${d2}} adalah ...`;
+    return {
+      id: `tiu-mul-${curriculum}-${seedIndex}`,
+      content_hash: computeContentHash(['TIU', 'PECAHAN_OP', isDiv ? 'DIV' : 'MUL', `${w1}`, `${n1}`, `${d1}`, `${n2}`, `${d2}`]),
+      curriculum: 'BOTH',
+      category: 'TIU',
+      subtopic: 'TIU Numerik · Berhitung Cepat',
+      difficulty: 'SEDANG',
+      stem,
+      options,
+      correct_letter: correctLetter,
+      explanation: isDiv
+        ? `Ubah pecahan campuran menjadi \\frac{${w1 * d1 + n1}}{${d1}}, lalu balik pembagi: \\frac{${w1 * d1 + n1}}{${d1}} \\times \\frac{${d2}}{${n2}} = \\frac{${rawNum}}{${rawDen}}. Bagi FPB ${g} diperoleh ${ansText}.`
+        : `Ubah pecahan campuran menjadi \\frac{${w1 * d1 + n1}}{${d1}}. Kalikan langsung: \\frac{${w1 * d1 + n1}}{${d1}} \\times \\frac{${n2}}{${d2}} = \\frac{${rawNum}}{${rawDen}}. Bagi FPB ${g} diperoleh ${ansText}.`,
+      fast_formula: isDiv
+        ? `Pecahan pembagi dibalik lalu dikalikan silang (coret faktor sama sebelum mengalikan).`
+        : `Ubah ke pecahan biasa lalu coret pembilang-penyebut yang sefaktor sebelum mengalikan.`,
+      trap_warning: 'Pada pembagian pecahan, jangan lupa membalik pembilang dan penyebut pecahan kedua.',
+      keyword_anchor: isDiv ? 'Pembagian Pecahan = Kali Kebalikan' : 'Perkalian Pecahan & Coret Faktor',
+      source_ref: 'Aritmetika Pecahan · Kisi-Kisi TIU Resmi',
+      engine_source: 'TIU_ENGINE',
+    };
+  }
+
+  // Mode 4: Akar & Eksponen eksak
   const baseA = randInt(rng, 2, 5);
   const exp1 = randInt(rng, 2, 4);
   const valSq = Math.pow(baseA, 2);
-  const k = randInt(rng, 2, 12);
+  const k = randInt(rng, 3, 15);
   const rootVal = k * k;
-  const ans = Math.pow(baseA, exp1) + k - baseA;
+  const powVal = Math.pow(baseA, exp1);
+  const ans = powVal + k - baseA;
   const { options, correctLetter } = buildUniqueNumericOptions(
     rng,
     ans,
     (v) => v.toLocaleString('id-ID'),
     [-baseA, baseA, k, -k, 2, -2, 6, -4, 9]
   );
-  const stem = `Nilai dari ${baseA}^${exp1} + √${rootVal} − √${valSq} adalah ...`;
+  const stem = `Nilai dari ${baseA}^{${exp1}} + \\sqrt{${rootVal}} − \\sqrt{${valSq}} adalah ...`;
   return {
     id: `tiu-exp-${curriculum}-${seedIndex}`,
     content_hash: computeContentHash(['TIU', 'AKAR_EXP', `${baseA}`, `${exp1}`, `${rootVal}`]),
@@ -248,9 +362,9 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
     stem,
     options,
     correct_letter: correctLetter,
-    explanation: `${baseA}^${exp1} = ${Math.pow(baseA, exp1)}, √${rootVal} = ${k}, dan √${valSq} = ${baseA}. Maka ${Math.pow(baseA, exp1)} + ${k} − ${baseA} = ${ans}.`,
-    fast_formula: `Selesaikan tiap suku: ${Math.pow(baseA, exp1)} + ${k} − ${baseA} = ${ans}.`,
-    trap_warning: 'Hati-hati membedakan tanda tambah/kurang pada akar kuadrat sebelum menjumlahkan.',
+    explanation: `Hitung tiap suku: ${baseA}^{${exp1}} = ${powVal}, \\sqrt{${rootVal}} = ${k}, dan \\sqrt{${valSq}} = ${baseA}. Maka ${powVal} + ${k} − ${baseA} = ${ans}.`,
+    fast_formula: `Uraikan langsung: ${powVal} + ${k} − ${baseA} = ${ans}.`,
+    trap_warning: 'Periksa kembali tanda tambah dan kurang pada setiap suku akar kuadrat.',
     keyword_anchor: 'Eksponen & Akar Kuadrat Eksak',
     source_ref: 'Aritmetika Eksponen · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
@@ -459,17 +573,17 @@ function genPerbandinganKuantitatif(
   if (variant === 0) {
     pVal = a * b + 12;
     qVal = (a + 2) * b;
-    pExpr = `${a} × ${b} + 12`;
-    qExpr = `${a + 2} × ${b}`;
+    pExpr = `${a} \\times ${b} + 12`;
+    qExpr = `${a + 2} \\times ${b}`;
   } else if (variant === 1) {
     pVal = Math.round((a / 4) * 100);
     qVal = b * 20;
-    pExpr = `${a}/4 dari 100`;
-    qExpr = `20% dari ${b * 100}`;
+    pExpr = `\\frac{${a}}{4} \\times 100`;
+    qExpr = `20% \\times ${(b * 100).toLocaleString('id-ID')}`;
   } else {
     pVal = a * a - b;
     qVal = a * (a - 1) + randInt(rng, -5, 10);
-    pExpr = `${a}² − ${b}`;
+    pExpr = `${a}^{2} − ${b}`;
     qExpr = `${a}(${a - 1}) ${qVal - a * (a - 1) >= 0 ? '+' : '−'} ${Math.abs(qVal - a * (a - 1))}`;
   }
 
@@ -700,10 +814,10 @@ function genSoalCerita(rng: () => number, seedIndex: number, curriculum: Curricu
     stem: `Di dalam sebuah kotak terdapat ${merah} bola merah, ${biru} bola biru, dan ${hijau} bola hijau. Jika diambil satu bola secara acak, berapakah peluang terambilnya bola merah dalam bentuk pecahan paling sederhana?`,
     options,
     correct_letter: correctLetter,
-    explanation: `Total ruang sampel n(S) = ${merah} + ${biru} + ${hijau} = ${totalBola}. Peluang bola merah = ${merah}/${totalBola} = ${ansText}.`,
-    fast_formula: `n(A)/n(S) = ${merah}/${totalBola}, bagi FPB ${g} → ${ansText}.`,
+    explanation: `Total ruang sampel n(S) = ${merah} + ${biru} + ${hijau} = ${totalBola}. Peluang bola merah = \\frac{${merah}}{${totalBola}} = ${ansText}.`,
+    fast_formula: `\\frac{n(A)}{n(S)} = \\frac{${merah}}{${totalBola}}, bagi FPB ${g} menjadi ${ansText}.`,
     trap_warning: 'Penyebut harus jumlah SELURUH bola, bukan hanya bola warna lain.',
-    keyword_anchor: 'P(A) = n(A) / n(S)',
+    keyword_anchor: 'P(A) = \\frac{n(A)}{n(S)}',
     source_ref: 'Peluang Diskrit · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
   };
@@ -1148,21 +1262,23 @@ const SILOGISME_TERMS = [
 
 function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curriculum): QuestionItem {
   const [subjek, premA, premB] = pickOne(rng, SILOGISME_TERMS);
+  const nama = pickOne(rng, ['Raka', 'Dina', 'Farhan', 'Salsa', 'Bima', 'Nayla']);
+  const instansi = pickOne(rng, ['kantor pelayanan daerah', 'unit layanan terpadu', 'dinas teknis', 'satuan kerja pusat']);
   const mode = seedIndex % 5;
 
   if (mode === 0) {
-    // Modus Ponens
-    const stem = `Premis 1: Jika seorang ${subjek} ${premA}, maka ia akan ${premB}.\nPremis 2: Raka adalah seorang ${subjek} yang ${premA}.\nSimpulan yang sah secara logika formal adalah ...`;
-    const correct = `Raka akan ${premB}.`;
+    // Modus Ponens — narasi kontekstual alami
+    const stem = `Dalam evaluasi kinerja di sebuah ${instansi}, berlaku ketentuan bahwa setiap ${subjek} yang ${premA} dipastikan akan ${premB}. Pada triwulan ini, ${nama} tercatat sebagai seorang ${subjek} yang ${premA}. Simpulan yang paling sah berdasarkan informasi tersebut adalah ...`;
+    const correct = `${nama} akan ${premB}.`;
     const { options, correctLetter } = buildUniqueStringOptions(rng, correct, [
-      `Raka tidak akan ${premB}.`,
-      `Semua yang ${premB} adalah Raka.`,
-      `Raka mungkin tidak ${premA}.`,
-      `Tidak dapat ditarik simpulan yang sah.`,
+      `${nama} tidak akan ${premB}.`,
+      `Seluruh pihak yang ${premB} adalah ${nama}.`,
+      `${nama} berpeluang tidak ${premA} pada triwulan berikutnya.`,
+      `Tidak dapat ditarik simpulan yang pasti dari ketentuan tersebut.`,
     ]);
     return {
       id: `tiu-sil-${curriculum}-${seedIndex}`,
-      content_hash: computeContentHash(['TIU', 'SIL_MP', subjek, premA, premB]),
+      content_hash: computeContentHash(['TIU', 'SIL_MP', subjek, premA, premB, nama]),
       curriculum: 'BOTH',
       category: 'TIU',
       subtopic: 'TIU Verbal · Silogisme Formal',
@@ -1170,28 +1286,28 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
       stem,
       options,
       correct_letter: correctLetter,
-      explanation: `Bentuk Modus Ponens: (P → Q) ∧ P ⊢ Q. Karena syarat P terpenuhi oleh Raka, maka Q (${premB}) pasti terjadi.`,
+      explanation: `Struktur logika berbentuk Modus Ponens (P → Q, diketahui P, maka pasti Q). Karena ${nama} memenuhi syarat "${premA}", akibatnya pasti "${premB}".`,
       fast_formula: 'Modus Ponens: P → Q, diketahui P ⇒ pasti Q.',
-      trap_warning: 'Jangan membalik implikasi (Q tidak otomatis menyebabkan P).',
-      keyword_anchor: 'Modus Ponens (P→Q, P ⊢ Q)',
+      trap_warning: 'Jangan membalik implikasi (akibat Q tidak otomatis membuktikan sebab P).',
+      keyword_anchor: 'Modus Ponens (P → Q, P ⇒ Q)',
       source_ref: 'Logika Proposisional · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
 
   if (mode === 1) {
-    // Modus Tollens
-    const stem = `Premis 1: Jika seseorang ${premA}, maka ia ${premB}.\nPremis 2: Dina ternyata tidak ${premB}.\nSimpulan yang sah adalah ...`;
-    const correct = `Dina tidak ${premA}.`;
+    // Modus Tollens — narasi kontekstual alami
+    const stem = `Pada pedoman operasional ${instansi}, ditetapkan aturan bahwa apabila seseorang ${premA}, maka ia akan ${premB}. Berdasarkan berita acara pemantauan pekan ini, diketahui bahwa ${nama} ternyata tidak ${premB}. Simpulan yang sah adalah ...`;
+    const correct = `${nama} tidak ${premA}.`;
     const { options, correctLetter } = buildUniqueStringOptions(rng, correct, [
-      `Dina tetap ${premA}.`,
-      `Sebagian orang yang tidak ${premB} tetap ${premA}.`,
-      `Dina bukan warga negara.`,
-      `Tidak dapat ditentukan.`,
+      `${nama} tetap ${premA} meskipun dengan syarat khusus.`,
+      `Sebagian pihak yang tidak ${premB} tetap ${premA}.`,
+      `${nama} tidak termasuk dalam lingkup ${subjek}.`,
+      `Tidak dapat disimpulkan secara pasti.`,
     ]);
     return {
       id: `tiu-sil-${curriculum}-${seedIndex}`,
-      content_hash: computeContentHash(['TIU', 'SIL_MT', subjek, premA, premB]),
+      content_hash: computeContentHash(['TIU', 'SIL_MT', subjek, premA, premB, nama]),
       curriculum: 'BOTH',
       category: 'TIU',
       subtopic: 'TIU Verbal · Silogisme Formal',
@@ -1199,24 +1315,24 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
       stem,
       options,
       correct_letter: correctLetter,
-      explanation: `Bentuk Modus Tollens: (P → Q) ∧ ~Q ⊢ ~P. Karena akibat Q tidak terjadi, maka sebab P (${premA}) juga tidak terjadi.`,
+      explanation: `Struktur logika berbentuk Modus Tollens (P → Q, diketahui ~Q, maka pasti ~P). Karena akibat "${premB}" tidak terjadi pada ${nama}, maka syarat "${premA}" juga tidak terpenuhi.`,
       fast_formula: 'Modus Tollens: P → Q, diketahui ~Q ⇒ pasti ~P.',
       trap_warning: 'Jangan memilih "tidak dapat disimpulkan"; ingkaran akibat selalu mengingkari syarat!',
-      keyword_anchor: 'Modus Tollens (P→Q, ~Q ⊢ ~P)',
+      keyword_anchor: 'Modus Tollens (P → Q, ~Q ⇒ ~P)',
       source_ref: 'Logika Proposisional · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
 
   if (mode === 2) {
-    // Silogisme Hipotetis
-    const stem = `Premis 1: Semua ${subjek} ${premA}.\nPremis 2: Semua yang ${premA} akan ${premB}.\nSimpulan yang paling tepat adalah ...`;
+    // Silogisme Hipotetis — konteks kerja nyata
+    const stem = `Seluruh ${subjek} di lingkungan ${instansi} diketahui ${premA}. Selain itu, kebijakan pimpinan menegaskan bahwa setiap pihak yang ${premA} akan ${premB}. Simpulan yang paling tepat dari kedua pernyataan tersebut adalah ...`;
     const correct = `Semua ${subjek} akan ${premB}.`;
     const { options, correctLetter } = buildUniqueStringOptions(rng, correct, [
       `Sebagian ${subjek} tidak ${premB}.`,
-      `Semua yang ${premB} adalah ${subjek}.`,
+      `Semua pihak yang ${premB} adalah ${subjek}.`,
       `Tidak ada ${subjek} yang ${premB}.`,
-      `Sebagian yang tidak ${premA} adalah ${subjek}.`,
+      `Sebagian pihak yang tidak ${premA} adalah ${subjek}.`,
     ]);
     return {
       id: `tiu-sil-${curriculum}-${seedIndex}`,
@@ -1228,24 +1344,24 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
       stem,
       options,
       correct_letter: correctLetter,
-      explanation: `Coret term tengah ("${premA}"): A → B dan B → C menghasilkan A → C, yaitu Semua ${subjek} akan ${premB}.`,
-      fast_formula: 'Hukum Transitif: Coret kata yang sama di P1 & P2, sambungkan ujung ke ujung.',
-      trap_warning: 'Hati-hati konversi terbalik ("Semua C adalah A") yang tidak sah secara logika.',
-      keyword_anchor: 'Silogisme Hipotetis (A→B, B→C ⊢ A→C)',
+      explanation: `Hukum transitif: coret penghubung tengah ("${premA}"). Dari A → B dan B → C diperoleh simpulan sah A → C, yakni semua ${subjek} akan ${premB}.`,
+      fast_formula: 'Coret frasa perantara yang sama di kedua premis, lalu gabungkan awal ke akhir.',
+      trap_warning: 'Hindari pembalikan kalimat ("Semua C adalah A") karena tidak sah secara logika.',
+      keyword_anchor: 'Silogisme Hipotetis (A → B, B → C ⇒ A → C)',
       source_ref: 'Logika Kuantor · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
 
   if (mode === 3) {
-    // Hukum De Morgan / Negasi Implikasi
-    const stem = `Tentukan negasi (ingkaran) yang sah dari pernyataan:\n"Seseorang akan ${premA} dan ${premB}."`;
+    // Hukum De Morgan — skenario negasi majemuk
+    const stem = `Dalam rapat koordinasi ${instansi}, ketua tim menyatakan syarat kelulusan berkas: "Seseorang akan ${premA} dan ${premB}." Negasi (ingkaran) yang paling sah secara logika dari pernyataan tersebut adalah ...`;
     const correct = `Seseorang tidak ${premA} atau tidak ${premB}.`;
     const { options, correctLetter } = buildUniqueStringOptions(rng, correct, [
       `Seseorang tidak ${premA} dan tidak ${premB}.`,
       `Seseorang tetap ${premA} tetapi tidak ${premB}.`,
       `Jika seseorang ${premA}, maka ia tidak ${premB}.`,
-      `Semua orang ${premA} atau ${premB}.`,
+      `Semua pihak ${premA} atau ${premB}.`,
     ]);
     return {
       id: `tiu-sil-${curriculum}-${seedIndex}`,
@@ -1257,9 +1373,9 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
       stem,
       options,
       correct_letter: correctLetter,
-      explanation: `Berdasarkan Hukum De Morgan: ~(P ∧ Q) ≡ ~P ∨ ~Q. Kata hubung "dan" wajib berubah menjadi "atau", dan masing-masing klausa diingkari.`,
-      fast_formula: 'De Morgan kilat: ingkar(DAN) = (~P) ATAU (~Q).',
-      trap_warning: 'Jebakan tersering: lupa mengubah kata "dan" menjadi "atau".',
+      explanation: `Berdasarkan Hukum De Morgan, ingkaran dari "P dan Q" adalah "tidak P atau tidak Q". Kata hubung "dan" wajib berubah menjadi "atau" serta kedua klausa diingkari.`,
+      fast_formula: 'De Morgan kilat: ingkar(P DAN Q) = (~P) ATAU (~Q).',
+      trap_warning: 'Jebakan tersering: lupa mengubah kata hubung "dan" menjadi "atau".',
       keyword_anchor: 'Hukum De Morgan ~(P ∧ Q) ≡ ~P ∨ ~Q',
       source_ref: 'Logika Formal · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
@@ -1267,13 +1383,13 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
   }
 
   // Kuantor Semua / Sebagian
-  const stem = `Premis 1: Semua ${subjek} ${premA}.\nPremis 2: Sebagian ${subjek} tidak ${premB}.\nSimpulan yang pasti benar adalah ...`;
-  const correct = `Sebagian yang ${premA} tidak ${premB}.`;
+  const stem = `Hasil audit internal di ${instansi} menunjukkan bahwa semua ${subjek} ${premA}. Namun, laporan yang sama mencatat bahwa sebagian ${subjek} tidak ${premB}. Berdasarkan dua temuan tersebut, simpulan yang pasti benar adalah ...`;
+  const correct = `Sebagian pihak yang ${premA} tidak ${premB}.`;
   const { options, correctLetter } = buildUniqueStringOptions(rng, correct, [
-    `Semua yang ${premA} tidak ${premB}.`,
-    `Semua yang ${premB} adalah ${subjek}.`,
+    `Semua pihak yang ${premA} tidak ${premB}.`,
+    `Semua pihak yang ${premB} merupakan ${subjek}.`,
     `Tidak ada ${subjek} yang ${premA}.`,
-    `Semua ${subjek} pasti ${premB}.`,
+    `Semua ${subjek} dipastikan ${premB}.`,
   ]);
   return {
     id: `tiu-sil-${curriculum}-${seedIndex}`,
@@ -1285,9 +1401,9 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
     stem,
     options,
     correct_letter: correctLetter,
-    explanation: `Karena seluruh ${subjek} masuk kelompok "${premA}", maka sebagian ${subjek} yang tidak ${premB} otomatis juga bagian dari kelompok "${premA}".`,
-    fast_formula: 'Kombinasi "Semua + Sebagian" selalu menghasilkan simpulan "Sebagian".',
-    trap_warning: 'Jangan memilih opsi bertuliskan "Semua" atau "Tidak ada" ketika salah satu premisnya "Sebagian".',
+    explanation: `Karena seluruh ${subjek} termasuk dalam kelompok "${premA}", maka sebagian ${subjek} yang tidak ${premB} otomatis merupakan bagian dari kelompok "${premA}" yang tidak ${premB}.`,
+    fast_formula: 'Kombinasi premis "Semua + Sebagian" selalu menghasilkan simpulan berkuantor "Sebagian".',
+    trap_warning: 'Jangan memilih opsi "Semua" atau "Tidak ada" apabila salah satu premis memuat kata "Sebagian".',
     keyword_anchor: 'Semua + Sebagian ⇒ Sebagian',
     source_ref: 'Silogisme Kuantor · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
@@ -1319,9 +1435,91 @@ const PERSON_SETS = [
 function genAnalitis(rng: () => number, seedIndex: number, curriculum: Curriculum): QuestionItem {
   const names = shuffleDeterministic(rng, pickOne(rng, PERSON_SETS));
   const [n0, n1, n2, n3, n4] = names;
-  const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+  const variant = seedIndex % 3;
 
-  // Deterministic constraints yielding EXACT unique or fixed-slot permutation
+  if (variant === 1) {
+    // Duduk di meja bundar (5 kursi bernomor melingkar, posisi n0 dipatok sebagai acuan)
+    const restPerms = permute([n1, n2, n3, n4]);
+    const valid = restPerms.filter((r) => {
+      const circle = [n0, ...r];
+      const idx = (x: string) => circle.indexOf(x);
+      const isAdjacent = (a: string, b: string) => {
+        const d = Math.abs(idx(a) - idx(b));
+        return d === 1 || d === 4;
+      };
+      // Syarat: n1 tepat di sebelah kanan n0 (index 1), n2 tidak bersebelahan dengan n0, n3 bersebelahan dengan n2, n4 bukan tepat di sebelah kiri n0
+      return idx(n1) === 1 && !isAdjacent(n2, n0) && isAdjacent(n3, n2) && idx(n4) !== 4;
+    });
+    const chosen = valid.length > 0 ? [n0, ...valid[0]] : [n0, n1, n3, n2, n4];
+    const oppositeIdx = 2; // 2 langkah searah jarum jam dari n0
+    const correctPerson = chosen[oppositeIdx];
+    const { options, correctLetter } = buildUniqueStringOptions(
+      rng,
+      correctPerson,
+      names.filter((n) => n !== correctPerson)
+    );
+    const stem = `Lima pimpinan unit (${[...names].sort().join(', ')}) duduk mengelilingi sebuah meja bundar untuk rapat koordinasi dengan ketentuan:\n1. ${n1} duduk tepat satu kursi di samping ${n0} (searah jarum jam).\n2. ${n2} tidak duduk bersebelahan dengan ${n0}.\n3. ${n3} duduk bersebelahan langsung dengan ${n2}.\n4. ${n4} tidak duduk di sebelah berlawanan arah jarum jam dari ${n0}.\nBerdasarkan susunan yang memenuhi syarat, siapakah yang duduk dua kursi searah jarum jam dari ${n0}?`;
+    return {
+      id: `tiu-anl-rnd-${curriculum}-${seedIndex}`,
+      content_hash: computeContentHash(['TIU', 'ANALITIS_ROUND', names.join(',')]),
+      curriculum: 'BOTH',
+      category: 'TIU',
+      subtopic: 'TIU Verbal · Analitis',
+      difficulty: 'HOTS',
+      stem,
+      options,
+      correct_letter: correctLetter,
+      explanation: `Kunci posisi ${n0} di urutan 1 dan ${n1} di urutan 2 (searah jarum jam). Berdasarkan penelusuran urutan eksak (${valid.length} susunan valid), urutan melingkarnya adalah ${chosen.join(' → ')} → kembali ke ${n0}. Maka dua kursi searah jarum jam dari ${n0} ditempati ${correctPerson}.`,
+      fast_formula: `Tetapkan ${n0} sebagai jangkar di jam 12, tempatkan ${n1} tepat di kanannya, lalu eliminasi kursi yang melanggar syarat tidak bersebelahan.`,
+      trap_warning: 'Pada meja bundar, kursi pertama dan kursi terakhir saling bersebelahan.',
+      keyword_anchor: 'Analisis Syarat Meja Bundar & Jangkar Posisi',
+      source_ref: 'Penalaran Analitis · Kisi-Kisi TIU Resmi',
+      engine_source: 'TIU_ENGINE',
+    };
+  }
+
+  if (variant === 2) {
+    // Antrean layanan / ranking skor (linear 5 posisi)
+    const slots = ['ke-1', 'ke-2', 'ke-3', 'ke-4', 'ke-5'];
+    const allPerms = permute(names);
+    const valid = allPerms.filter((p) => {
+      const i0 = p.indexOf(n0);
+      const i1 = p.indexOf(n1);
+      const i2 = p.indexOf(n2);
+      const i3 = p.indexOf(n3);
+      const i4 = p.indexOf(n4);
+      return i2 === 2 && i0 < i1 && i1 < i2 && i3 > i2 && i4 > i3;
+    });
+    const sol = valid.length > 0 ? valid[0] : [n0, n1, n2, n3, n4];
+    const askIdx = pickOne(rng, [0, 1, 3, 4]);
+    const correctPerson = sol[askIdx];
+    const { options, correctLetter } = buildUniqueStringOptions(
+      rng,
+      correctPerson,
+      names.filter((n) => n !== correctPerson)
+    );
+    const stem = `Lima pemohon layanan (${[...names].sort().join(', ')}) mengantre dalam satu baris lurus dari nomor urut 1 sampai 5 dengan aturan:\n1. ${n2} berdiri tepat di posisi tengah (nomor urut 3).\n2. ${n0} berada di depan ${n1}, dan keduanya berada di depan ${n2}.\n3. ${n3} berada tepat setelah ${n2} atau di belakangnya, tetapi tetap di depan ${n4}.\nSiapakah yang PASTI berada pada nomor urut ${slots[askIdx]}?`;
+    return {
+      id: `tiu-anl-q-${curriculum}-${seedIndex}`,
+      content_hash: computeContentHash(['TIU', 'ANALITIS_QUEUE', names.join(','), `${askIdx}`]),
+      curriculum: 'BOTH',
+      category: 'TIU',
+      subtopic: 'TIU Verbal · Analitis',
+      difficulty: 'SEDANG',
+      stem,
+      options,
+      correct_letter: correctLetter,
+      explanation: `Dengan posisi ${n2} dikunci di tengah (ke-3), pasangan (${n0}, ${n1}) wajib menempati urutan 1–2, sedangkan (${n3}, ${n4}) menempati urutan 4–5. Susunan tunggal yang sah: ${sol.map((n, i) => `${i + 1}=${n}`).join(', ')}. Posisi ${slots[askIdx]} ditempati ${correctPerson}.`,
+      fast_formula: `Belah antrean di jangkar tengah (${n2}=3): depan = ${n0}, ${n1}; belakang = ${n3}, ${n4}.`,
+      trap_warning: 'Pastikan membaca arah urutan dengan teliti: "di depan" berarti nomor urut lebih kecil.',
+      keyword_anchor: 'Belah Antrean & Jangkar Tengah',
+      source_ref: 'Penalaran Analitis · Kisi-Kisi TIU Resmi',
+      engine_source: 'TIU_ENGINE',
+    };
+  }
+
+  // Variant 0: Penjadwalan Senin–Jumat
+  const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
   const allPerms = permute(names);
   const validPerms = allPerms.filter((p) => {
     const i0 = p.indexOf(n0);
@@ -1332,7 +1530,6 @@ function genAnalitis(rng: () => number, seedIndex: number, curriculum: Curriculu
     return i0 < i1 && Math.abs(i1 - i2) === 1 && i3 === 0 && i4 > i2 && i1 < i4;
   });
 
-  // Fallback unique ordering if constraint set ever > 1
   const solution = validPerms.length > 0 ? validPerms[0] : [n3, n0, n1, n2, n4];
   const fixedIndices: number[] = [];
   for (let idx = 0; idx < 5; idx++) {
@@ -1361,10 +1558,10 @@ function genAnalitis(rng: () => number, seedIndex: number, curriculum: Curriculu
     stem,
     options,
     correct_letter: correctLetter,
-    explanation: `Berdasarkan solver permutasi eksak (${validPerms.length} susunan valid), posisi ${days[askIdx]} selalu ditempati oleh ${correctPerson}. Salah satu susunan valid: ${solution.map((n, i) => `${days[i]}=${n}`).join(', ')}.`,
-    fast_formula: `Kunci jangkar dulu (${n3}=Senin). Cek blok berurutan (${n1}-${n2}) dan syarat "${n0} sebelum ${n1}, ${n4} paling belakang".`,
+    explanation: `Berdasarkan penelusuran urutan eksak (${validPerms.length} susunan valid), posisi ${days[askIdx]} selalu ditempati oleh ${correctPerson}. Salah satu susunan valid: ${solution.map((n, i) => `${days[i]}=${n}`).join(', ')}.`,
+    fast_formula: `Kunci jangkar dulu (${n3}=Senin). Cek blok berurutan (${n1}–${n2}) dan syarat "${n0} sebelum ${n1}, ${n4} paling belakang".`,
     trap_warning: 'Selalu masukkan syarat mutlak posisi tetap (jangkar) pertama kali agar ruang kemungkinan menyusut drastis.',
-    keyword_anchor: 'Constraint Solver & Jangkar Posisi',
+    keyword_anchor: 'Analisis Syarat & Jangkar Posisi',
     source_ref: 'Penalaran Analitis · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
   };
@@ -1502,6 +1699,8 @@ function genPenalaranInduktif(rng: () => number, seedIndex: number, curriculum: 
   ];
   const { options, correctLetter } = buildUniqueStringOptions(rng, correct, distractors);
 
+  const passage = `Pemerintah daerah terus mendorong digitalisasi pada sektor ${sec.name.toLowerCase()} guna mempercepat pelayanan masyarakat. Laporan tahunan mencatat perubahan volume ${sec.unit} selama periode ${years[0]} hingga ${maxYear} sebagaimana tercantum pada tabel berikut.`;
+
   return {
     id: `tiu-ind-${curriculum}-${seedIndex}`,
     content_hash: computeContentHash(['TIU', 'INDUKTIF', sec.name, vals.join(',')]),
@@ -1509,7 +1708,8 @@ function genPenalaranInduktif(rng: () => number, seedIndex: number, curriculum: 
     category: 'TIU',
     subtopic: 'TIU Verbal · Penalaran Induktif',
     difficulty: 'SEDANG',
-    stem: `Perhatikan data historis ${sec.name} berikut. Simpulan induktif manakah yang PALING SAH berdasarkan tren data?`,
+    passage,
+    stem: `Berdasarkan paragraf dan tabel data historis ${sec.name} tersebut, simpulan induktif manakah yang PALING SAH?`,
     data_table: {
       caption: `Rekapitulasi Tahunan ${sec.name} (${sec.unit})`,
       headers: ['Tahun', `Volume (${sec.unit})`, 'Selisih dari Tahun Sebelumnya'],
@@ -1521,7 +1721,7 @@ function genPenalaranInduktif(rng: () => number, seedIndex: number, curriculum: 
     },
     options,
     correct_letter: correctLetter,
-    explanation: `Setiap tahun volume selalu naik dengan selisih membesar (+${inc1}, +${inc2}, +${inc3}). Total kenaikan = ${vals[3]} − ${vals[0]} = ${totalDelta} ${sec.unit} atau sekitar ${pctIncrease}% dibanding ${years[0]}.`,
+    explanation: `Setiap tahun volume selalu naik dengan selisih membesar (+${inc1}, +${inc2}, +${inc3}). Total kenaikan = ${vals[3]} − ${vals[0]} = ${totalDelta} ${sec.unit} atau \\frac{${totalDelta}}{${vals[0]}} \\times 100% ≈ ${pctIncrease}% dibanding ${years[0]}.`,
     fast_formula: `Cek arah tren kolom terakhir (semua positif → naik konsisten) dan hitung ujung-ke-ujung: ${vals[3]} − ${vals[0]} = ${totalDelta}.`,
     trap_warning: 'Jangan memilih opsi yang mengklaim kenaikan "konstan" bila selisih tahunannya terus membesar.',
     keyword_anchor: 'Tren Monoton Naik & Persentase Perubahan',

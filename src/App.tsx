@@ -757,11 +757,11 @@ export default function App() {
             <footer className="hidden border-t border-slate-200 bg-white md:block">
               <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4 text-xs text-slate-500">
                 <p>
-                  SKD MASTER 2026 · Siap Hadapi Tes CPNS dengan Sistem CAT Resmi
+                  SKD MASTER 2026 · Simulasi CAT Resmi KepmenPANRB No. 674/2026 &amp; Arsip 2024
                 </p>
                 <div className="flex items-center gap-3">
                   <PWAInstallButton compact />
-                  {canAccessSupabaseConfig && (
+                  {isAdmin && (
                     <button
                       type="button"
                       onClick={handleOpenSettingsSafe}

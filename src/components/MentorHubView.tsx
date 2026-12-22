@@ -3,6 +3,7 @@ import { Check, ExternalLink } from 'lucide-react';
 import type { MentorStyleId } from '../types/skd';
 import { formatExplanationByMentor, MENTOR_PROFILES } from '../engines/mentorTemplates';
 import { generateTiuQuestions } from '../engines/tiuEngine';
+import { MathText } from './MathText';
 
 interface MentorHubViewProps {
   selectedMentor: MentorStyleId;
@@ -94,18 +95,22 @@ export const MentorHubView: React.FC<MentorHubViewProps> = ({
         <h2 className="mt-1 font-display text-lg font-bold text-[#0F2942]">
           {preview.title}
         </h2>
-        <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm font-medium text-slate-800">
-          Contoh Soal: {DEMO_QUESTION.stem}
+        <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm font-medium leading-relaxed text-slate-800">
+          Contoh Soal: <MathText text={DEMO_QUESTION.stem} />
         </p>
         <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50/60 p-4">
-          <p className="text-sm font-bold text-[#0F2942]">{preview.headline}</p>
-          <ul className="mt-2.5 space-y-1.5 text-sm text-slate-700">
+          <p className="text-sm font-bold leading-relaxed text-[#0F2942]">
+            <MathText text={preview.headline} />
+          </p>
+          <ul className="mt-2.5 space-y-1.5 text-sm leading-relaxed text-slate-700">
             {preview.steps.map((s) => (
-              <li key={s}>{s}</li>
+              <li key={s}>
+                <MathText text={s} />
+              </li>
             ))}
           </ul>
-          <p className="mt-3 border-t border-sky-200/70 pt-2.5 text-xs font-medium text-slate-600">
-            {preview.callout}
+          <p className="mt-3 border-t border-sky-200/70 pt-2.5 text-xs font-medium leading-relaxed text-slate-600">
+            <MathText text={preview.callout} />
           </p>
         </div>
       </section>

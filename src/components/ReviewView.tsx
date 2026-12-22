@@ -12,6 +12,7 @@ import {
 import type { ExamScoreReport, MentorStyleId, QuestionItem } from '../types/skd';
 import { formatExplanationByMentor, MENTOR_PROFILES } from '../engines/mentorTemplates';
 import { FiguralQuestionDisplay } from './FiguralSvg';
+import { MathText } from './MathText';
 
 type ReviewFilter =
   | 'ALL'
@@ -246,7 +247,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 {/* Passage */}
                 {q.passage && (
                   <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm leading-relaxed text-slate-700">
-                    {q.passage}
+                    <MathText text={q.passage} />
                   </div>
                 )}
 
@@ -275,7 +276,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                 )}
 
                 <p className="mt-4 whitespace-pre-line text-sm font-medium leading-relaxed text-slate-900 sm:text-[15px]">
-                  {q.stem}
+                  <MathText text={q.stem} />
                 </p>
 
                 {/* Options with Keys & ALL TKP weights 1-5 */}
@@ -316,7 +317,9 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                                 {opt.letter}
                               </span>
                               <div>
-                                <p className="text-slate-800">{opt.text}</p>
+                                <p className="text-slate-800">
+                                  <MathText text={opt.text} />
+                                </p>
                                 {q.category === 'TKP' && opt.rationale && (
                                   <p className="mt-1 text-xs text-slate-500">{opt.rationale}</p>
                                 )}
@@ -378,14 +381,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       </a>
                     </div>
                   </div>
-                  <p className="mt-2 text-xs font-semibold text-[#0F2942]">{styled.headline}</p>
-                  <ul className="mt-2 space-y-1 text-xs leading-relaxed text-slate-700">
+                  <p className="mt-2 text-xs font-semibold text-[#0F2942] leading-relaxed">
+                    <MathText text={styled.headline} />
+                  </p>
+                  <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-700">
                     {styled.steps.map((s) => (
-                      <li key={s}>{s}</li>
+                      <li key={s}>
+                        <MathText text={s} />
+                      </li>
                     ))}
                   </ul>
-                  <p className="mt-2.5 border-t border-sky-200/70 pt-2 text-[11px] font-medium text-slate-600">
-                    {styled.callout} · Sumber: <strong className="text-slate-800">{q.source_ref}</strong>
+                  <p className="mt-2.5 border-t border-sky-200/70 pt-2 text-[11px] font-medium text-slate-600 leading-relaxed">
+                    <MathText text={styled.callout} /> · Sumber: <strong className="text-slate-800">{q.source_ref}</strong>
                   </p>
                 </div>
               </article>

@@ -64,27 +64,39 @@ export function lcm(a: number, b: number): number {
 
 export function formatFraction(num: number, den: number): string {
   if (den === 0) return '0';
-  const sign = (num < 0) !== (den < 0) ? '-' : '';
-  const n = Math.abs(num);
-  const d = Math.abs(den);
+  const sign = (num < 0) !== (den < 0) ? '−' : '';
+  const n = Math.abs(Math.round(num));
+  const d = Math.abs(Math.round(den));
   const g = gcd(n, d);
   const sn = n / g;
   const sd = d / g;
   if (sd === 1) return `${sign}${sn}`;
-  return `${sign}${sn}/${sd}`;
+  return `${sign}\\frac{${sn}}{${sd}}`;
 }
 
 export function formatMixedFraction(num: number, den: number): string {
   if (den === 0) return '0';
-  const g = gcd(num, den);
-  const sn = Math.abs(num) / g;
-  const sd = Math.abs(den) / g;
-  const sign = (num < 0) !== (den < 0) ? '-' : '';
+  const n = Math.abs(Math.round(num));
+  const d = Math.abs(Math.round(den));
+  const g = gcd(n, d);
+  const sn = n / g;
+  const sd = d / g;
+  const sign = (num < 0) !== (den < 0) ? '−' : '';
   if (sd === 1) return `${sign}${sn}`;
   const whole = Math.floor(sn / sd);
   const rem = sn % sd;
-  if (whole === 0) return `${sign}${rem}/${sd}`;
-  return `${sign}${whole} ${rem}/${sd}`;
+  if (whole === 0) return `${sign}\\frac{${rem}}{${sd}}`;
+  return `${sign}\\mix{${whole}}{${rem}}{${sd}}`;
+}
+
+export function formatDecimalId(value: number, maxFractionDigits = 2): string {
+  const factor = Math.pow(10, maxFractionDigits);
+  const rounded = Math.round(value * factor) / factor;
+  if (Number.isInteger(rounded)) return rounded.toLocaleString('id-ID');
+  return rounded.toLocaleString('id-ID', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: maxFractionDigits,
+  });
 }
 
 export function formatRupiah(value: number): string {

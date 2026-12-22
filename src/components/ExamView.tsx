@@ -18,6 +18,7 @@ import type {
   SanitizedExamQuestion,
 } from '../types/skd';
 import { FORMATION_CONFIGS } from '../types/skd';
+import { MathText } from './MathText';
 import { formatSecondsMMSS } from '../engines/deterministic';
 import { FiguralQuestionDisplay } from './FiguralSvg';
 
@@ -310,7 +311,9 @@ export const ExamView: React.FC<ExamViewProps> = ({
             {currentQ.passage && (
               <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                 <p className="mb-1.5 text-xs font-semibold text-slate-500">Teks Bacaan</p>
-                <p className={`${fontClass} text-slate-800`}>{currentQ.passage}</p>
+                <p className={`${fontClass} text-slate-800`}>
+                  <MathText text={currentQ.passage} />
+                </p>
               </div>
             )}
 
@@ -345,7 +348,7 @@ export const ExamView: React.FC<ExamViewProps> = ({
 
             {/* Stem */}
             <div className={`mt-5 whitespace-pre-line font-medium text-slate-900 ${fontClass}`}>
-              {currentQ.stem}
+              <MathText text={currentQ.stem} />
             </div>
 
             {/* Options: Figural SVG OR Text Options (ZERO keys / ZERO weights!) */}
@@ -381,7 +384,9 @@ export const ExamView: React.FC<ExamViewProps> = ({
                         >
                           {opt.letter}
                         </span>
-                        <span className={`${fontClass} text-slate-800`}>{opt.text}</span>
+                        <span className={`${fontClass} text-slate-800`}>
+                          <MathText text={opt.text} />
+                        </span>
                       </button>
                     );
                   })}

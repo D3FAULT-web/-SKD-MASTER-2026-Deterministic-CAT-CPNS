@@ -6,6 +6,8 @@ import {
   FileCode2,
   FileText,
   Layers,
+  RefreshCw,
+  Trash2,
   Upload,
   AlertCircle,
 } from 'lucide-react';
@@ -20,7 +22,12 @@ import {
   SAMPLE_REGEX_TEXT,
   type ParsedImportBatch,
 } from '../engines/importerEngine';
-import { upsertQuestionsBatch } from '../lib/supabaseClient';
+import { generateTiuQuestions } from '../engines/tiuEngine';
+import {
+  deleteAllQuestions,
+  deleteQuestionsByCategory,
+  upsertQuestionsBatch,
+} from '../lib/supabaseClient';
 import { MAX_IMPORT_BYTES } from '../lib/authValidation';
 
 interface SeederStudioViewProps {
@@ -42,6 +49,7 @@ export const SeederStudioView: React.FC<SeederStudioViewProps> = ({
   const [targetCount, setTargetCount] = useState<number>(1000);
   const [targetCurriculum, setTargetCurriculum] = useState<Curriculum>(curriculum);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [confirmResetMode, setConfirmResetMode] = useState<'TIU_ONLY' | 'ALL_BKN' | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number; message: string; isError?: boolean } | null>(null);
 
   // Regex parser state
@@ -93,6 +101,99 @@ export const SeederStudioView: React.FC<SeederStudioViewProps> = ({
         message: res.error
           ? res.error
           : `Berhasil upsert ${res.uploaded.toLocaleString('id-ID')} soal ke Supabase (onConflict: content_hash).`,
+        isError: Boolean(res.error && res.mode === 'local'),
+      });
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
+  const handleResetAndRebuildTiu = async () => {
+    setConfirmResetMode(null);
+    setIsSeeding(true);
+    setProgress({ done: 0, total: 100, message: 'Menghapus soal TIU lama dari bank soal...' });
+    try {
+      const delRes = await deleteQuestionsByCategory('TIU');
+      if (!delRes.ok) {
+        setProgress({ done: 0, total: 100, message: delRes.error ?? 'Gagal menghapus soal TIU lama.', isError: true });
+        return;
+      }
+      const tiu2026 = generateTiuQuestions(1600, 'SKD_2026', Date.now() % 100000);
+      const tiu2024 = generateTiuQuestions(1600, 'SKD_2024', (Date.now() + 777) % 100000);
+      const map = new Map<string, QuestionItem>();
+      for (const q of [...tiu2026, ...tiu2024]) map.set(q.content_hash, q);
+      const freshTiu = Array.from(map.values());
+
+      setProgress({
+        done: 0,
+        total: freshTiu.length,
+        message: `Mengunggah ${freshTiu.length.toLocaleString('id-ID')} soal TIU standar BKN terbaru...`,
+      });
+      const res = await upsertQuestionsBatch(freshTiu, (done, total, mode) => {
+        setProgress({
+          done,
+          total,
+          message:
+            mode === 'supabase'
+              ? `Memperbarui TIU di Supabase: ${done.toLocaleString('id-ID')} / ${total.toLocaleString('id-ID')}`
+              : `Memperbarui TIU lokal: ${done.toLocaleString('id-ID')} / ${total.toLocaleString('id-ID')}`,
+        });
+      });
+      await onRefreshStats();
+      setProgress({
+        done: res.uploaded,
+        total: freshTiu.length,
+        message: res.error
+          ? res.error
+          : `Berhasil menghapus TIU lama & mengunggah ${res.uploaded.toLocaleString('id-ID')} soal TIU standar BKN terbaru.`,
+        isError: Boolean(res.error && res.mode === 'local'),
+      });
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
+  const handleResetAndRebuildAllBkn = async () => {
+    setConfirmResetMode(null);
+    setIsSeeding(true);
+    setProgress({ done: 0, total: 20000, message: 'Mengosongkan seluruh bank soal lama...' });
+    try {
+      const delRes = await deleteAllQuestions();
+      if (!delRes.ok) {
+        setProgress({ done: 0, total: 20000, message: delRes.error ?? 'Gagal mengosongkan bank soal.', isError: true });
+        return;
+      }
+
+      await new Promise((r) => setTimeout(r, 40));
+      setProgress({ done: 0, total: 20000, message: 'Membangkitkan 10.000 soal SKD 2026 & 10.000 soal Arsip SKD 2024 versi BKN...' });
+      const batch2026 = generateSeederBatch(10000, 'SKD_2026', Date.now() % 100000);
+      const batch2024 = generateSeederBatch(10000, 'SKD_2024', (Date.now() + 321) % 100000);
+      const uniqueMap = new Map<string, QuestionItem>();
+      for (const q of [...batch2026, ...batch2024]) uniqueMap.set(q.content_hash, q);
+      const fullBank = Array.from(uniqueMap.values());
+
+      setProgress({
+        done: 0,
+        total: fullBank.length,
+        message: `Mengunggah ${fullBank.length.toLocaleString('id-ID')} soal standar BKN (batch 200 baris)...`,
+      });
+      const res = await upsertQuestionsBatch(fullBank, (done, total, mode) => {
+        setProgress({
+          done,
+          total,
+          message:
+            mode === 'supabase'
+              ? `Membangun ulang bank di Supabase: ${done.toLocaleString('id-ID')} / ${total.toLocaleString('id-ID')}`
+              : `Membangun ulang bank lokal: ${done.toLocaleString('id-ID')} / ${total.toLocaleString('id-ID')}`,
+        });
+      });
+      await onRefreshStats();
+      setProgress({
+        done: res.uploaded,
+        total: fullBank.length,
+        message: res.error
+          ? res.error
+          : `Berhasil mereset & membangun ulang ${res.uploaded.toLocaleString('id-ID')} soal (TWK + TIU + TKP) versi standar BKN.`,
         isError: Boolean(res.error && res.mode === 'local'),
       });
     } finally {
@@ -323,17 +424,80 @@ export const SeederStudioView: React.FC<SeederStudioViewProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleSeedPush}
-              disabled={isSeeding}
-              className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#173A5C] disabled:bg-slate-400 sm:w-auto"
-            >
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              {isSeeding
-                ? 'Memproses Batch...'
-                : `Generate & Push ${targetCount.toLocaleString('id-ID')} Soal ke Supabase`}
-            </button>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleSeedPush}
+                disabled={isSeeding}
+                className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0F2942] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#173A5C] disabled:bg-slate-400 sm:w-auto"
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                {isSeeding
+                  ? 'Memproses Batch...'
+                  : `Generate & Push ${targetCount.toLocaleString('id-ID')} Soal ke Supabase`}
+              </button>
+            </div>
+
+            {/* Maintenance & Reset Controls (Admin only) */}
+            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 sm:p-5">
+              <p className="text-xs font-bold text-[#0F2942]">
+                Pembaruan &amp; Reset Bank Soal Versi Standar BKN
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Gunakan tombol berikut untuk mengganti soal lama dengan versi terbaru berpecahan susun buku resmi, TWK HOTS studi kasus, dan TKP opsi seimbang.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  disabled={isSeeding}
+                  onClick={() => setConfirmResetMode('TIU_ONLY')}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-sky-700 bg-white px-4 py-2.5 text-xs font-bold text-sky-900 transition-colors hover:bg-sky-50 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Hapus &amp; Perbarui Khusus Soal TIU
+                </button>
+                <button
+                  type="button"
+                  disabled={isSeeding}
+                  onClick={() => setConfirmResetMode('ALL_BKN')}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-red-300 bg-white px-4 py-2.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Reset &amp; Bangun Ulang Seluruh Bank Soal (TWK + TIU + TKP) Versi Standar BKN
+                </button>
+              </div>
+
+              {confirmResetMode && (
+                <div className="mt-4 rounded-xl border border-red-200 bg-white p-4">
+                  <p className="text-xs font-semibold text-red-800">
+                    {confirmResetMode === 'TIU_ONLY'
+                      ? 'Konfirmasi: Seluruh soal kategori TIU lama akan dihapus lalu diganti dengan batch TIU terbaru berstandar BKN.'
+                      : 'Konfirmasi: Seluruh isi tabel bank soal (TWK + TIU + TKP) akan dikosongkan lalu dibangun ulang (10.000 SKD 2026 + 10.000 Arsip SKD 2024).'}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={isSeeding}
+                      onClick={() =>
+                        confirmResetMode === 'TIU_ONLY'
+                          ? handleResetAndRebuildTiu()
+                          : handleResetAndRebuildAllBkn()
+                      }
+                      className="min-h-[38px] cursor-pointer rounded-lg bg-red-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-800"
+                    >
+                      Ya, Lanjutkan Sekarang
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetMode(null)}
+                      className="min-h-[38px] cursor-pointer rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Batal
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
 

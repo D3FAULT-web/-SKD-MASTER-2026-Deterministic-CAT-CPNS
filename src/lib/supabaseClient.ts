@@ -759,6 +759,97 @@ export async function upsertQuestionsBatch(
   }
 }
 
+/**
+ * Admin-only helper to delete all questions for a specific category (`TWK` | `TIU` | `TKP`)
+ * from Supabase (`skd_questions`) and local cache.
+ */
+export async function deleteQuestionsByCategory(
+  category: 'TWK' | 'TIU' | 'TKP'
+): Promise<{ ok: boolean; mode: 'supabase' | 'local'; error?: string }> {
+  try {
+    const remaining = loadLocalBank().filter((q) => q.category !== category);
+    localStorage.setItem(STORAGE_KEYS.LOCAL_BANK, JSON.stringify(remaining));
+  } catch {
+    // ignore storage errors
+  }
+
+  const client = getSupabaseClient();
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+  if (!client || !isOnline) {
+    return {
+      ok: true,
+      mode: 'local',
+      error: !client
+        ? `Soal ${category} di penyimpanan lokal telah dihapus (Supabase belum aktif).`
+        : `Perangkat offline — soal ${category} lokal telah dihapus.`,
+    };
+  }
+
+  try {
+    const { error } = await client.from('skd_questions').delete().eq('category', category);
+    if (error) {
+      return {
+        ok: false,
+        mode: 'local',
+        error: `Gagal menghapus soal ${category} di server: ${error.message}. Pastikan akun Anda memiliki role admin.`,
+      };
+    }
+    return { ok: true, mode: 'supabase' };
+  } catch (err) {
+    return {
+      ok: false,
+      mode: 'local',
+      error: `Koneksi terputus saat menghapus soal ${category}: ${(err as Error).message}`,
+    };
+  }
+}
+
+/**
+ * Admin-only helper to wipe the entire `skd_questions` table in Supabase and local cache
+ * before rebuilding a fresh BKN-standard bank.
+ */
+export async function deleteAllQuestions(): Promise<{
+  ok: boolean;
+  mode: 'supabase' | 'local';
+  error?: string;
+}> {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.LOCAL_BANK);
+  } catch {
+    // ignore storage errors
+  }
+
+  const client = getSupabaseClient();
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+  if (!client || !isOnline) {
+    return {
+      ok: true,
+      mode: 'local',
+      error: !client
+        ? 'Bank soal lokal telah dikosongkan (Supabase belum aktif).'
+        : 'Perangkat offline — bank soal lokal telah dikosongkan.',
+    };
+  }
+
+  try {
+    const { error } = await client.from('skd_questions').delete().not('id', 'is', null);
+    if (error) {
+      return {
+        ok: false,
+        mode: 'local',
+        error: `Gagal mengosongkan bank soal di server: ${error.message}. Pastikan akun Anda memiliki role admin.`,
+      };
+    }
+    return { ok: true, mode: 'supabase' };
+  } catch (err) {
+    return {
+      ok: false,
+      mode: 'local',
+      error: `Koneksi terputus saat mengosongkan bank soal: ${(err as Error).message}`,
+    };
+  }
+}
+
 export const SUPABASE_SQL_SCHEMA = `-- SKD MASTER 2026 — SECURE CLOUD EDITION (PKCE + RLS + 20.000+ Soal)
 create table if not exists public.user_profiles (
   id uuid references auth.users(id) on delete cascade primary key,

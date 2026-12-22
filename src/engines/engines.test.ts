@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OPTION_LETTERS } from '../types/skd';
-import { computeContentHash, sanitizeQuestionForExam, validateQuestion } from './deterministic';
+import {
+  computeContentHash,
+  formatFraction,
+  formatMixedFraction,
+  sanitizeQuestionForExam,
+  validateQuestion,
+} from './deterministic';
+import { isPlainMathFraction } from '../components/MathText';
 import { generateTiuQuestions } from './tiuEngine';
 import { generateTwkQuestions } from './twkEngine';
 import { generateTkpQuestions } from './tkpEngine';
@@ -344,4 +351,75 @@ test('PKCE OAuth error URLs produce clear actionable Indonesian messages without
   const exchangeErr = extractSafeOAuthErrorFromUrl('?error=server_error&error_description=Unable+to+exchange+external+code', '');
   assert.ok(exchangeErr && /belum berhasil tersambung/i.test(exchangeErr));
   assert.ok(!/Supabase|token/i.test(exchangeErr));
+});
+
+test('MathText plain-fraction guard protects regulations, dates, URLs, and word slashes', () => {
+  // Valid fractions
+  assert.equal(isPlainMathFraction('Nilai 3/4 dari 100', 6, 9, '3', '4', false), true);
+  assert.equal(isPlainMathFraction('Hasil 2 1/2 kg', 8, 11, '1', '2', true), true);
+  assert.equal(isPlainMathFraction('Pecahan 5/8', 8, 11, '5', '8', false), true);
+
+  // Must NEVER transform regulation/year numbers
+  assert.equal(
+    isPlainMathFraction('KepmenPANRB No. 674/2026 tentang SKD', 17, 25, '674', '2026', false),
+    false
+  );
+  assert.equal(
+    isPlainMathFraction('Arsip SKD 321/2024', 10, 18, '321', '2024', false),
+    false
+  );
+  assert.equal(
+    isPlainMathFraction('Periode 2025/2026', 8, 17, '2025', '2026', false),
+    false
+  );
+  // Must NEVER transform dates, URLs, or text slashes
+  assert.equal(isPlainMathFraction('Tanggal 17/08/1945', 8, 13, '17', '08', false), false);
+  assert.equal(isPlainMathFraction('Lihat https://example.com/1/2/ok', 26, 29, '1', '2', false), false);
+  assert.equal(isPlainMathFraction('No. 12/25 resmi', 4, 9, '12', '25', false), false);
+  assert.equal(isPlainMathFraction('Skor 65/80 lulus', 5, 10, '65', '80', false), false);
+});
+
+test('TIU Berhitung Cepat outputs gcd-simplified textbook fractions with zero long floating decimals', () => {
+  assert.equal(formatFraction(6, 8), '\\frac{3}{4}');
+  assert.equal(formatFraction(8, 4), '2');
+  assert.equal(formatMixedFraction(11, 4), '\\mix{2}{3}{4}');
+  assert.equal(formatMixedFraction(6, 3), '2');
+
+  const items = generateTiuQuestions(60, 'SKD_2026', 202607, 'berhitung');
+  assert.ok(items.length >= 40);
+  for (const q of items) {
+    const combined = [
+      q.stem,
+      q.explanation,
+      q.fast_formula,
+      ...q.options.map((o) => o.text),
+    ].join(' ');
+    assert.equal(
+      /\d+,\d{3,}/.test(combined) || /\d+\.\d{4,}/.test(combined),
+      false,
+      `Found long decimal in ${q.id}: ${combined.slice(0, 140)}`
+    );
+    assert.equal(
+      /\b\d+\.\d+%/.test(combined),
+      false,
+      `Found English dot decimal percent in ${q.id}: ${combined.slice(0, 140)}`
+    );
+    assert.equal(
+      /Engine|SVG|Solver/i.test(q.source_ref ?? ''),
+      false,
+      `Found leaked internal word in source_ref: ${q.source_ref}`
+    );
+  }
+});
+
+test('TKP options across all 6 aspects maintain polite, professional tone parity', () => {
+  const tkp = generateTkpQuestions(30, 'SKD_2026', 202608);
+  const bannedRudeWords = /nada ketus|membalas keluhan dengan emosi|menyalahkan unit lain|menolak memakai aplikasi/i;
+  for (const q of tkp) {
+    assert.equal(bannedRudeWords.test(q.options.map((o) => o.text).join(' ')), false, `Rude option found in ${q.id}`);
+    const lengths = q.options.map((o) => o.text.length);
+    const minLen = Math.min(...lengths);
+    const maxLen = Math.max(...lengths);
+    assert.ok(maxLen - minLen < 140, `Option lengths unbalanced (${minLen}..${maxLen}) in ${q.id}`);
+  }
 });
