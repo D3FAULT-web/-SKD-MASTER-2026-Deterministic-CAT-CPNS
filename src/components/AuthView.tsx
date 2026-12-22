@@ -26,6 +26,7 @@ import {
 
 interface AuthViewProps {
   oauthUrlError: string | null;
+  canConfigureSupabase: boolean;
   onDismissOAuthError: () => void;
   onEnterGuestOffline: () => void;
   onOpenSettings: () => void;
@@ -37,6 +38,7 @@ type EmailSubMode = 'SIGN_IN' | 'SIGN_UP' | 'RESET';
 
 export const AuthView: React.FC<AuthViewProps> = ({
   oauthUrlError,
+  canConfigureSupabase,
   onDismissOAuthError,
   onEnterGuestOffline,
   onOpenSettings,
@@ -211,15 +213,17 @@ export const AuthView: React.FC<AuthViewProps> = ({
                       : 'Supabase belum dikonfigurasi · Tersedia Mode Tamu'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenSettings}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F2942] hover:bg-slate-100"
-                  aria-label="Pengaturan Koneksi Supabase"
-                >
-                  <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                  Cloud
-                </button>
+                {canConfigureSupabase && (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F2942] hover:bg-slate-100"
+                    aria-label="Pengaturan Koneksi Supabase"
+                  >
+                    <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                    Setup
+                  </button>
+                )}
               </div>
 
               {/* Tab Switcher: Google OAuth vs Email Fallback */}

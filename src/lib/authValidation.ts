@@ -182,3 +182,37 @@ export function isValidSafeExternalUrl(raw: string): boolean {
     return false;
   }
 }
+
+export function formatCloudStatusLabel(params: {
+  isCloudAuthenticated: boolean;
+  isSupabaseConfigured: boolean;
+  isOnline: boolean;
+  source: 'supabase' | 'local';
+  total: number;
+  compact?: boolean;
+}): string {
+  const { isCloudAuthenticated, isSupabaseConfigured, isOnline, source, total, compact } = params;
+  if (!isCloudAuthenticated) {
+    return compact ? 'Tamu Offline' : 'Mode Tamu Offline';
+  }
+  if (!isOnline) {
+    return 'Mode Lokal Offline';
+  }
+  if (source === 'supabase') {
+    if (total === 0) {
+      return compact
+        ? 'Cloud Terhubung (0 Soal)'
+        : 'Cloud Terhubung (0 Soal — Menunggu Admin Mengisi Bank Soal)';
+    }
+    return compact
+      ? `Cloud: ${total.toLocaleString('id-ID')} Soal`
+      : `Cloud Terhubung (${total.toLocaleString('id-ID')} Soal)`;
+  }
+  if (isSupabaseConfigured) {
+    return compact
+      ? 'Cloud Terhubung (0 Soal)'
+      : 'Cloud Terhubung (0 Soal — Menunggu Admin Mengisi Bank Soal)';
+  }
+  return 'Mode Lokal Offline';
+}
+

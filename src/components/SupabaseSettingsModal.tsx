@@ -1,22 +1,27 @@
 import React, { useState } from 'react';
 import { AlertCircle, Check, Copy, Database, Trash2, X } from 'lucide-react';
 import {
+  fetchBankStats,
   loadSupabaseSettings,
+  refreshCurrentUserProfile,
   saveSupabaseSettings,
   SUPABASE_SQL_SCHEMA,
 } from '../lib/supabaseClient';
+import { formatCloudStatusLabel } from '../lib/authValidation';
 import type { BankStats, UserProfile } from '../types/skd';
 
 interface SupabaseSettingsModalProps {
   open: boolean;
+  canAccess: boolean;
   onClose: () => void;
   stats: BankStats;
   userProfile: UserProfile | null;
-  onSettingsUpdated: () => Promise<void>;
+  onSettingsUpdated: (result?: { stats: BankStats; profile: UserProfile | null }) => Promise<void>;
 }
 
 export const SupabaseSettingsModal: React.FC<SupabaseSettingsModalProps> = ({
   open,
+  canAccess,
   onClose,
   stats,
   userProfile,
@@ -28,9 +33,11 @@ export const SupabaseSettingsModal: React.FC<SupabaseSettingsModalProps> = ({
   const [enabled, setEnabled] = useState(initial.enabled);
   const [savedNotice, setSavedNotice] = useState('');
   const [errorNotice, setErrorNotice] = useState('');
+  const [testing, setTesting] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
 
-  if (!open) return null;
+  // Hard security guard: NEVER render Supabase credentials or SQL schema to student/guest
+  if (!open || !canAccess) return null;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,10 +54,27 @@ export const SupabaseSettingsModal: React.FC<SupabaseSettingsModalProps> = ({
       setErrorNotice(res.error ?? 'Konfigurasi Supabase tidak valid.');
       return;
     }
-    setSavedNotice('Pengaturan disimpan. Memeriksa koneksi bank soal...');
-    await onSettingsUpdated();
-    setSavedNotice('Koneksi diperbarui.');
-    setTimeout(() => setSavedNotice(''), 2500);
+    setTesting(true);
+    setSavedNotice('Memanggil get_bank_stats() & menyinkronkan peran user_profiles...');
+    try {
+      const [nextStats, nextProfile] = await Promise.all([
+        fetchBankStats(Boolean(userProfile), { allowEnvCheck: true }),
+        userProfile ? refreshCurrentUserProfile() : Promise.resolve(null),
+      ]);
+      await onSettingsUpdated({ stats: nextStats, profile: nextProfile });
+      const label = formatCloudStatusLabel({
+        isCloudAuthenticated: Boolean(nextProfile ?? userProfile),
+        isSupabaseConfigured: enabled && Boolean(cleanUrl && cleanKey),
+        isOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
+        source: nextStats.source,
+        total: nextStats.total,
+      });
+      setSavedNotice(
+        `Tes koneksi selesai · ${label}${nextProfile ? ` · Role: ${nextProfile.role}` : ''}.`
+      );
+    } finally {
+      setTesting(false);
+    }
   };
 
   const handleReset = async () => {
@@ -93,9 +117,13 @@ export const SupabaseSettingsModal: React.FC<SupabaseSettingsModalProps> = ({
               <p className="text-xs text-slate-500">
                 Status saat ini:{' '}
                 <strong className={stats.source === 'supabase' ? 'text-emerald-700' : 'text-slate-700'}>
-                  {stats.source === 'supabase'
-                    ? `Supabase Connected (${stats.total.toLocaleString('id-ID')} soal)`
-                    : `Mode Lokal Offline (${stats.total.toLocaleString('id-ID')} soal tersimpan)`}
+                  {formatCloudStatusLabel({
+                    isCloudAuthenticated: Boolean(userProfile),
+                    isSupabaseConfigured: enabled && Boolean(url && anonKey),
+                    isOnline: typeof navigator === 'undefined' ? true : navigator.onLine,
+                    source: stats.source,
+                    total: stats.total,
+                  })}
                 </strong>
               </p>
             </div>
@@ -186,9 +214,10 @@ export const SupabaseSettingsModal: React.FC<SupabaseSettingsModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="min-h-[42px] cursor-pointer rounded-lg bg-[#0F2942] px-5 py-2 text-xs font-semibold text-white hover:bg-[#173A5C]"
+                disabled={testing}
+                className="min-h-[42px] cursor-pointer rounded-lg bg-[#0F2942] px-5 py-2 text-xs font-semibold text-white hover:bg-[#173A5C] disabled:bg-slate-400"
               >
-                Simpan & Tes Koneksi
+                {testing ? 'Menguji Koneksi...' : 'Simpan & Tes Koneksi'}
               </button>
             </div>
           </div>

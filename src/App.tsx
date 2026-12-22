@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, Cloud, CloudOff, Home, Layers, LogOut, Users } from 'lucide-react';
+import { BookOpen, Cloud, CloudOff, Home, Layers, User, Users } from 'lucide-react';
 import {
   FORMATION_CONFIGS,
   type AnswerRecord,
@@ -22,15 +22,21 @@ import {
   generateSubtopicFocusQuestions,
 } from './engines/importerEngine';
 import { buildRemediationItems, evaluateExam } from './engines/scoringEngine';
-import { extractSafeOAuthErrorFromUrl } from './lib/authValidation';
+import {
+  extractSafeOAuthErrorFromUrl,
+  formatCloudStatusLabel,
+} from './lib/authValidation';
 import {
   fetchBalancedExamFromSupabase,
   fetchBankStats,
   fetchUserProfile,
   getSupabaseClient,
+  hasEnvSupabaseConfig,
+  isSupabaseConfigured,
   loadAttemptsHistory,
   loadRemediationDeck,
   mergeRemediationDeck,
+  refreshCurrentUserProfile,
   saveExamAttempt,
   signOutAndClearUserCache,
 } from './lib/supabaseClient';
@@ -43,6 +49,7 @@ import { SeederStudioView } from './components/SeederStudioView';
 import { MentorHubView } from './components/MentorHubView';
 import { FlashcardView } from './components/FlashcardView';
 import { SupabaseSettingsModal } from './components/SupabaseSettingsModal';
+import { StudentProfileModal } from './components/StudentProfileModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 
 const EMPTY_STATS: BankStats = {
@@ -82,6 +89,10 @@ export default function App() {
     return 'PRIVATE_AL_FAIZ';
   });
 
+  // Harmless UI accessibility preferences (used in StudentProfileModal & ExamView)
+  const [preferredFontScale, setPreferredFontScale] = useState<'normal' | 'large' | 'xlarge'>('normal');
+  const [preferredAudioRate, setPreferredAudioRate] = useState<number>(1.0);
+
   // Active exam state (master questions kept in memory, sanitized copy passed into ExamView DOM)
   const [examQuestions, setExamQuestions] = useState<QuestionItem[]>([]);
   const [examMode, setExamMode] = useState<ExamMode>('FULL_TRYOUT');
@@ -93,20 +104,33 @@ export default function App() {
   const [currentReport, setCurrentReport] = useState<ExamScoreReport | null>(null);
   const [reviewUnlockedForAttemptId, setReviewUnlockedForAttemptId] = useState<string | null>(null);
 
-  // Persistent state
+  // Persistent state & modals
   const [bankStats, setBankStats] = useState<BankStats>(EMPTY_STATS);
   const [remediationItems, setRemediationItems] = useState<RemediationItem[]>([]);
   const [attemptHistory, setAttemptHistory] = useState<ExamScoreReport[]>([]);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   // Authoritative server-side role gate: NEVER derived from localStorage!
   const isCloudAuthenticated = authMode === 'cloud' && Boolean(userProfile);
   const isAdmin = isCloudAuthenticated && userProfile?.role === 'admin';
+  const envSupabaseReady = hasEnvSupabaseConfig();
+  const cloudConfigured = isSupabaseConfigured();
+  const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
-  const refreshStats = useCallback(async () => {
-    const stats = await fetchBankStats(isCloudAuthenticated);
+  // STRICT ACCESS RULE: Supabase config modal & SQL schema ONLY for admin OR emergency setup when env vars are missing!
+  const canAccessSupabaseConfig = isAdmin || !envSupabaseReady;
+
+  const refreshStatsAndRole = useCallback(async () => {
+    const [stats, syncedProfile] = await Promise.all([
+      fetchBankStats(isCloudAuthenticated, { allowEnvCheck: envSupabaseReady }),
+      isCloudAuthenticated ? refreshCurrentUserProfile() : Promise.resolve(null),
+    ]);
     setBankStats(stats);
-  }, [isCloudAuthenticated]);
+    if (syncedProfile) {
+      setUserProfile(syncedProfile);
+    }
+  }, [envSupabaseReady, isCloudAuthenticated]);
 
   const hydrateUserSession = useCallback(async () => {
     const client = getSupabaseClient();
@@ -124,6 +148,9 @@ export default function App() {
         setAttemptHistory(loadAttemptsHistory());
         setRemediationItems(loadRemediationDeck());
         setScreen((prev) => (prev === 'AUTH' ? 'LOBBY' : prev));
+        // Immediately sync bank stats & role once session is active
+        const stats = await fetchBankStats(true, { allowEnvCheck: true });
+        setBankStats(stats);
       }
     } catch {
       // Fail closed to AUTH screen
@@ -154,6 +181,8 @@ export default function App() {
           if (event === 'SIGNED_OUT') {
             setUserProfile(null);
             setAuthMode('unauthenticated');
+            setIsSettingsOpen(false);
+            setIsProfileOpen(false);
             setScreen('AUTH');
           }
           return;
@@ -165,7 +194,8 @@ export default function App() {
           setAttemptHistory(loadAttemptsHistory());
           setRemediationItems(loadRemediationDeck());
           setScreen((prev) => (prev === 'AUTH' ? 'LOBBY' : prev));
-          // Clean PKCE code parameter from URL after exchange
+          const stats = await fetchBankStats(true, { allowEnvCheck: true });
+          setBankStats(stats);
           if (window.location.search.includes('code=')) {
             try {
               window.history.replaceState({}, document.title, window.location.pathname);
@@ -185,16 +215,17 @@ export default function App() {
     };
   }, [hydrateUserSession, settingsTick]);
 
+  // Immediately fetch bank stats when env URL is present and auth state changes
   useEffect(() => {
-    if (authMode !== 'unauthenticated') {
-      refreshStats();
+    if (authMode !== 'unauthenticated' && isCloudAuthenticated) {
+      refreshStatsAndRole();
     }
-  }, [authMode, refreshStats]);
+  }, [authMode, isCloudAuthenticated, refreshStatsAndRole]);
 
   useEffect(() => {
     const onOnlineChange = () => {
-      if (authMode !== 'unauthenticated') {
-        refreshStats();
+      if (isCloudAuthenticated) {
+        refreshStatsAndRole();
       }
     };
     window.addEventListener('online', onOnlineChange);
@@ -203,11 +234,19 @@ export default function App() {
       window.removeEventListener('online', onOnlineChange);
       window.removeEventListener('offline', onOnlineChange);
     };
-  }, [authMode, refreshStats]);
+  }, [isCloudAuthenticated, refreshStatsAndRole]);
+
+  // Force-close SupabaseSettingsModal immediately if user loses admin access
+  useEffect(() => {
+    if (!canAccessSupabaseConfig && isSettingsOpen) {
+      setIsSettingsOpen(false);
+    }
+  }, [canAccessSupabaseConfig, isSettingsOpen]);
 
   const handleEnterGuestOffline = () => {
     setUserProfile(null);
     setAuthMode('guest_offline');
+    setIsSettingsOpen(false);
     setAttemptHistory(loadAttemptsHistory());
     setRemediationItems(loadRemediationDeck());
     setBankStats(EMPTY_STATS);
@@ -217,7 +256,6 @@ export default function App() {
 
   const handleSignOut = async () => {
     await signOutAndClearUserCache();
-    // Reset ALL in-memory React state cleanly
     setUserProfile(null);
     setAuthMode('unauthenticated');
     setExamQuestions([]);
@@ -227,6 +265,8 @@ export default function App() {
     setRemediationItems([]);
     setBankStats(EMPTY_STATS);
     setMentorStyle('PRIVATE_AL_FAIZ');
+    setIsSettingsOpen(false);
+    setIsProfileOpen(false);
     setScreen('AUTH');
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -247,6 +287,14 @@ export default function App() {
     }
     setScreen(target);
     window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  const handleOpenSettingsSafe = () => {
+    if (canAccessSupabaseConfig) {
+      setIsSettingsOpen(true);
+    } else {
+      setIsProfileOpen(true);
+    }
   };
 
   // Strictly sanitized payload for EXAM screen (zero answer keys / weights / formulas)
@@ -322,7 +370,6 @@ export default function App() {
     });
 
     setCurrentReport(report);
-    // Strict state machine: ALWAYS transition to SCORE_REPORT first (REVIEW locked until CTA clicked)
     setReviewUnlockedForAttemptId(null);
     setScreen('SCORE_REPORT');
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -367,6 +414,24 @@ export default function App() {
     { id: 'FLASHCARD', label: 'Flashcard', icon: <BookOpen className="h-4 w-4" aria-hidden="true" /> },
   ];
 
+  const statusBadgeFull = formatCloudStatusLabel({
+    isCloudAuthenticated,
+    isSupabaseConfigured: cloudConfigured,
+    isOnline,
+    source: bankStats.source,
+    total: bankStats.total,
+    compact: false,
+  });
+
+  const statusBadgeCompact = formatCloudStatusLabel({
+    isCloudAuthenticated,
+    isSupabaseConfigured: cloudConfigured,
+    isOnline,
+    source: bankStats.source,
+    total: bankStats.total,
+    compact: true,
+  });
+
   useEffect(() => {
     document.body.dataset.state = screen;
   }, [screen]);
@@ -390,9 +455,10 @@ export default function App() {
       {showAuthScreen ? (
         <AuthView
           oauthUrlError={oauthUrlError}
+          canConfigureSupabase={canAccessSupabaseConfig}
           onDismissOAuthError={() => setOauthUrlError(null)}
           onEnterGuestOffline={handleEnterGuestOffline}
-          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenSettings={handleOpenSettingsSafe}
           onEmailAuthSuccess={hydrateUserSession}
         />
       ) : (
@@ -434,49 +500,67 @@ export default function App() {
                   })}
                 </nav>
 
-                {/* Zone 3: Cloud status + Sign out */}
+                {/* Zone 3: Cloud status badge (Admin opens Supabase config; Student/Guest opens Profil Peserta) */}
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsSettingsOpen(true)}
-                    className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
-                      isCloudAuthenticated && bankStats.source === 'supabase'
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                    aria-label="Buka Pengaturan Koneksi Supabase"
-                  >
-                    {isCloudAuthenticated && bankStats.source === 'supabase' ? (
-                      <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span className="hidden sm:inline">
-                      {isCloudAuthenticated && bankStats.source === 'supabase'
-                        ? `Cloud: ${bankStats.total.toLocaleString('id-ID')} Soal`
-                        : isCloudAuthenticated
-                        ? userProfile?.role === 'admin'
-                          ? 'Admin · Lokal'
-                          : 'Siswa · Cloud'
-                        : 'Tamu Offline'}
-                    </span>
-                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={handleOpenSettingsSafe}
+                      title={statusBadgeFull}
+                      className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 sm:px-3 ${
+                        isOnline && (bankStats.source === 'supabase' || cloudConfigured)
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                      aria-label={statusBadgeFull}
+                    >
+                      {isOnline && (bankStats.source === 'supabase' || cloudConfigured) ? (
+                        <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span className="hidden sm:inline">{statusBadgeCompact}</span>
+                    </button>
+                  )}
 
+                  {/* Profile Button (Student & Guest see ONLY Profil Peserta — zero Supabase config/SQL!) */}
                   <button
                     type="button"
-                    onClick={handleSignOut}
-                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 whitespace-nowrap shrink-0"
-                    aria-label={isCloudAuthenticated ? 'Keluar dari akun' : 'Kembali ke layar masuk'}
+                    onClick={() => setIsProfileOpen(true)}
+                    title={statusBadgeFull}
+                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-[#0F2942] transition-colors hover:bg-slate-100 whitespace-nowrap shrink-0 sm:px-3"
+                    aria-label="Buka Profil Peserta"
                   >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    {!isAdmin &&
+                      (isCloudAuthenticated && isOnline ? (
+                        <Cloud className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                      ) : (
+                        <User className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                      ))}
+                    {isAdmin && <User className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />}
                     <span className="hidden sm:inline">
-                      {isCloudAuthenticated ? 'Keluar' : 'Masuk'}
+                      {isCloudAuthenticated
+                        ? isAdmin
+                          ? 'Profil Admin'
+                          : userProfile?.fullName.split(' ')[0] ?? 'Profil Peserta'
+                        : 'Mode Tamu'}
                     </span>
                   </button>
                 </div>
               </div>
             </header>
           )}
+
+          {/* Subtle Cloud status bar for logged-in users when DB has 0 questions */}
+          {!isExamActive &&
+            isCloudAuthenticated &&
+            isOnline &&
+            cloudConfigured &&
+            bankStats.total === 0 && (
+              <div className="border-b border-sky-200 bg-sky-50 px-4 py-2 text-center text-xs font-medium text-sky-900">
+                {statusBadgeFull}
+              </div>
+            )}
 
           {/* Main Content */}
           <div className={!isExamActive ? 'pb-20 md:pb-8' : ''}>
@@ -505,6 +589,8 @@ export default function App() {
                 curriculum={curriculum}
                 formationId={formationId}
                 durationSeconds={examDurationSeconds}
+                initialFontScale={preferredFontScale}
+                initialAudioRate={preferredAudioRate}
                 onFinishExam={handleFinishExam}
                 onCancelExam={() => {
                   setScreen('LOBBY');
@@ -537,8 +623,8 @@ export default function App() {
               <SeederStudioView
                 curriculum={curriculum}
                 bankStats={bankStats}
-                onRefreshStats={refreshStats}
-                onOpenSettings={() => setIsSettingsOpen(true)}
+                onRefreshStats={refreshStatsAndRole}
+                onOpenSettings={handleOpenSettingsSafe}
               />
             )}
 
@@ -561,13 +647,15 @@ export default function App() {
                 </p>
                 <div className="flex items-center gap-3">
                   <PWAInstallButton compact />
-                  <button
-                    type="button"
-                    onClick={() => setIsSettingsOpen(true)}
-                    className="cursor-pointer font-medium text-[#0F2942] hover:underline"
-                  >
-                    Pengaturan Koneksi Supabase
-                  </button>
+                  {canAccessSupabaseConfig && (
+                    <button
+                      type="button"
+                      onClick={handleOpenSettingsSafe}
+                      className="cursor-pointer font-medium text-[#0F2942] hover:underline"
+                    >
+                      Pengaturan Koneksi Supabase
+                    </button>
+                  )}
                 </div>
               </div>
             </footer>
@@ -606,18 +694,37 @@ export default function App() {
         </>
       )}
 
-      <SupabaseSettingsModal
-        open={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        stats={bankStats}
+      {/* Student & Guest Profile Modal (NO Supabase URL/Key, NO SQL Schema, NO Mode Offline button) */}
+      <StudentProfileModal
+        open={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
         userProfile={userProfile}
-        onSettingsUpdated={async () => {
-          setSettingsTick((t) => t + 1);
-          if (authMode !== 'unauthenticated') {
-            await refreshStats();
-          }
-        }}
+        isCloudAuthenticated={isCloudAuthenticated}
+        isSupabaseConfigured={cloudConfigured}
+        stats={bankStats}
+        fontScale={preferredFontScale}
+        onFontScaleChange={setPreferredFontScale}
+        audioRate={preferredAudioRate}
+        onAudioRateChange={setPreferredAudioRate}
+        onSignOut={handleSignOut}
       />
+
+      {/* Admin-only (or emergency missing-env setup) Supabase Config & SQL Schema Modal */}
+      {canAccessSupabaseConfig && (
+        <SupabaseSettingsModal
+          open={isSettingsOpen}
+          canAccess={canAccessSupabaseConfig}
+          onClose={() => setIsSettingsOpen(false)}
+          stats={bankStats}
+          userProfile={userProfile}
+          onSettingsUpdated={async (result) => {
+            if (result?.stats) setBankStats(result.stats);
+            if (result?.profile) setUserProfile(result.profile);
+            setSettingsTick((t) => t + 1);
+            await refreshStatsAndRole();
+          }}
+        />
+      )}
     </div>
   );
 }

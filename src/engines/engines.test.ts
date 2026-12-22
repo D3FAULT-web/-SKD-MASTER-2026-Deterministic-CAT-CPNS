@@ -21,6 +21,7 @@ import { READING_PASSAGES, STATE_INSTITUTIONS } from '../data/twkKnowledgeBase';
 import {
   containsUnsafeHtml,
   extractSafeOAuthErrorFromUrl,
+  formatCloudStatusLabel,
   mapSafeAuthError,
   validateEmail,
   validateStrongPassword,
@@ -288,5 +289,45 @@ test('email, strong password, and anti-XSS checks enforce strict rules', () => {
   const oauthErr = extractSafeOAuthErrorFromUrl('?error=access_denied&error_description=User+denied', '');
   assert.ok(oauthErr && !oauthErr.includes('User denied'));
 });
+
+test('cloud status badge displays exact waiting message for 0-question Supabase bank', () => {
+  const emptyCloud = formatCloudStatusLabel({
+    isCloudAuthenticated: true,
+    isSupabaseConfigured: true,
+    isOnline: true,
+    source: 'supabase',
+    total: 0,
+  });
+  assert.equal(emptyCloud, 'Cloud Terhubung (0 Soal — Menunggu Admin Mengisi Bank Soal)');
+  assert.ok(!/Mode Lokal Offline/i.test(emptyCloud));
+
+  const emptyCloudFallback = formatCloudStatusLabel({
+    isCloudAuthenticated: true,
+    isSupabaseConfigured: true,
+    isOnline: true,
+    source: 'local',
+    total: 0,
+  });
+  assert.equal(emptyCloudFallback, 'Cloud Terhubung (0 Soal — Menunggu Admin Mengisi Bank Soal)');
+
+  const filledCloud = formatCloudStatusLabel({
+    isCloudAuthenticated: true,
+    isSupabaseConfigured: true,
+    isOnline: true,
+    source: 'supabase',
+    total: 10500,
+  });
+  assert.equal(filledCloud, 'Cloud Terhubung (10.500 Soal)');
+
+  const guest = formatCloudStatusLabel({
+    isCloudAuthenticated: false,
+    isSupabaseConfigured: true,
+    isOnline: true,
+    source: 'local',
+    total: 0,
+  });
+  assert.equal(guest, 'Mode Tamu Offline');
+});
+
 
 

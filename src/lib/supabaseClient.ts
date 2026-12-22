@@ -136,6 +136,19 @@ export function saveSupabaseSettings(settings: SupabaseSettings): { ok: boolean;
   }
 }
 
+export function hasEnvSupabaseConfig(): boolean {
+  const envUrl = getEnvVar(['VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL']);
+  const envKey = getEnvVar([
+    'VITE_SUPABASE_ANON_KEY',
+    'VITE_SUPABASE_PUBLISHABLE_KEY',
+    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+    'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  ]);
+  return Boolean(
+    validateSupabaseUrl(envUrl).valid && validateSupabaseAnonKey(envKey).valid
+  );
+}
+
 export function isSupabaseConfigured(): boolean {
   const cfg = loadSupabaseSettings();
   return Boolean(
@@ -143,6 +156,25 @@ export function isSupabaseConfigured(): boolean {
       validateSupabaseUrl(cfg.url).valid &&
       validateSupabaseAnonKey(cfg.anonKey).valid
   );
+}
+
+/**
+ * Re-fetches the currently authenticated user's profile and authoritative role
+ * directly from `public.user_profiles`. Never relies on localStorage.
+ */
+export async function refreshCurrentUserProfile(): Promise<UserProfile | null> {
+  const client = getSupabaseClient();
+  if (!client || (typeof navigator !== 'undefined' && !navigator.onLine)) return null;
+  try {
+    const {
+      data: { user },
+      error,
+    } = await client.auth.getUser();
+    if (error || !user) return null;
+    return await fetchUserProfile(user);
+  } catch {
+    return null;
+  }
 }
 
 let cachedClient: SupabaseClient | null = null;
@@ -484,16 +516,20 @@ export function clearRemediationItem(contentHash: string): RemediationItem[] {
  * Fetches question bank stats via RPC `get_bank_stats` (only in authenticated cloud mode).
  * Falls back cleanly to local stats otherwise.
  */
-export async function fetchBankStats(isCloudAuthenticated: boolean): Promise<BankStats> {
-  const client = isCloudAuthenticated ? getSupabaseClient() : null;
+export async function fetchBankStats(
+  isCloudAuthenticated: boolean,
+  options?: { allowEnvCheck?: boolean }
+): Promise<BankStats> {
+  const client =
+    isCloudAuthenticated || options?.allowEnvCheck ? getSupabaseClient() : null;
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
 
   if (client && isOnline) {
     try {
       const { data, error } = await client.rpc('get_bank_stats');
-      if (!error && data) {
-        const row = Array.isArray(data) ? data[0] : data;
-        if (row && typeof row.total === 'number') {
+      if (!error && data !== null && data !== undefined) {
+        const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | undefined;
+        if (row && typeof row === 'object' && 'total' in row) {
           return {
             total: Number(row.total) || 0,
             twk: Number(row.twk) || 0,
@@ -505,8 +541,25 @@ export async function fetchBankStats(isCloudAuthenticated: boolean): Promise<Ban
           };
         }
       }
+      // If user is authenticated & online with valid Supabase config, try exact head count
+      if (isCloudAuthenticated) {
+        const { count, error: cntErr } = await client
+          .from('skd_questions')
+          .select('*', { count: 'exact', head: true });
+        if (!cntErr) {
+          return {
+            total: Number(count) || 0,
+            twk: 0,
+            tiu: 0,
+            tkp: 0,
+            skd2026: 0,
+            skd2024: 0,
+            source: 'supabase',
+          };
+        }
+      }
     } catch {
-      // Fall back to local
+      // Fall back to local stats below
     }
   }
 

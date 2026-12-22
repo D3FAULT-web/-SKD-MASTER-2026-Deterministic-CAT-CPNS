@@ -27,6 +27,8 @@ interface ExamViewProps {
   curriculum: Curriculum;
   formationId: FormationPathId;
   durationSeconds: number;
+  initialFontScale?: 'normal' | 'large' | 'xlarge';
+  initialAudioRate?: number;
   onFinishExam: (answers: Record<string, AnswerRecord>, timeUsedSeconds: number) => void;
   onCancelExam: () => void;
 }
@@ -36,6 +38,8 @@ export const ExamView: React.FC<ExamViewProps> = ({
   curriculum,
   formationId,
   durationSeconds,
+  initialFontScale,
+  initialAudioRate,
   onFinishExam,
   onCancelExam,
 }) => {
@@ -56,9 +60,9 @@ export const ExamView: React.FC<ExamViewProps> = ({
   const [showGridDrawer, setShowGridDrawer] = useState(false);
   const [confirmFinishOpen, setConfirmFinishOpen] = useState(false);
   const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>(
-    formationId === 'DISABILITAS_NETRA' ? 'large' : 'normal'
+    formationId === 'DISABILITAS_NETRA' ? 'large' : initialFontScale ?? 'normal'
   );
-  const [audioRate, setAudioRate] = useState(1.0);
+  const [audioRate, setAudioRate] = useState(initialAudioRate ?? 1.0);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
   const answersRef = useRef(answers);
