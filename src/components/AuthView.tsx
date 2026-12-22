@@ -24,13 +24,15 @@ import {
   signUpWithEmailPassword,
 } from '../lib/supabaseClient';
 
+import type { Session } from '@supabase/supabase-js';
+
 interface AuthViewProps {
   oauthUrlError: string | null;
   canConfigureSupabase: boolean;
   onDismissOAuthError: () => void;
   onEnterGuestOffline: () => void;
   onOpenSettings: () => void;
-  onEmailAuthSuccess: () => Promise<void>;
+  onEmailAuthSuccess: (session?: Session) => void;
 }
 
 type AuthTab = 'GOOGLE' | 'EMAIL';
@@ -67,7 +69,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
     resetMessages();
     if (!cloudReady) {
       setErrorMsg(
-        'Koneksi Supabase belum dikonfigurasi. Buka Pengaturan Koneksi Supabase atau lanjutkan dengan Mode Tamu Offline.'
+        'Layanan masuk dengan akun belum siap saat ini. Silakan coba beberapa saat lagi atau pilih Coba Latihan Tanpa Login.'
       );
       return;
     }
@@ -90,7 +92,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
 
     if (!cloudReady) {
       setErrorMsg(
-        'Koneksi Supabase belum dikonfigurasi. Buka Pengaturan Koneksi Supabase atau lanjutkan dengan Mode Tamu Offline.'
+        'Layanan masuk dengan akun belum siap saat ini. Silakan coba beberapa saat lagi atau pilih Coba Latihan Tanpa Login.'
       );
       return;
     }
@@ -142,13 +144,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
     }
     setIsSubmitting(true);
     try {
-      const { user, error } = await signInWithEmailPassword(validEmail.normalized, password);
+      const { user, session, error } = await signInWithEmailPassword(validEmail.normalized, password);
       if (error || !user) {
         setErrorMsg(mapSafeAuthError(error, 'signin'));
         return;
       }
       setPassword('');
-      await onEmailAuthSuccess();
+      onEmailAuthSuccess(session);
     } catch (err) {
       setErrorMsg(mapSafeAuthError(err, 'signin'));
     } finally {
@@ -163,36 +165,37 @@ export const AuthView: React.FC<AuthViewProps> = ({
           {/* Left: Institutional Brand Story */}
           <div className="space-y-5 lg:col-span-6">
             <p className="font-display text-sm font-bold tracking-wide text-[#0369A1]">
-              CAT SKD CPNS 2026 · ARSIP FULL SKD 2024
+              SIMULASI CAT CPNS 2026 • ARSIP LENGKAP 2024
             </p>
             <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#0F2942] sm:text-4xl lg:leading-[1.15]">
               SKD MASTER 2026
               <span className="mt-1 block text-xl font-bold text-slate-600 sm:text-2xl">
-                Secure Cloud Edition
+                Siap Hadapi Tes CPNS dengan Sistem CAT Resmi
               </span>
             </h1>
             <p className="max-w-lg text-sm leading-relaxed text-slate-600 sm:text-base">
-              Simulasi CAT SKD berbasis 100% engine deterministik tanpa LLM. Soal dihitung secara
-              eksak, bebas halusinasi, dengan dukungan Kurikulum KepmenPANRB No. 674/2026 serta
-              Arsip SKD 2024.
+              Latihan soal terarah sesuai kisi-kisi resmi KepmenPANRB No. 674/2026 dan arsip SKD
+              2024, lengkap dengan penilaian ambang batas serta rumus cepat pengerjaan.
             </p>
 
             <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
               <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#0F2942]" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-bold text-[#0F2942]">Google OAuth PKCE</p>
+                  <p className="text-xs font-bold text-[#0F2942]">Progres Tersimpan Otomatis</p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
-                    Autentikasi aman terenkripsi dengan kontrol akses peran dari server.
+                    Riwayat nilai, grafik perkembangan, dan daftar soal yang perlu diulang tersimpan
+                    aman di akun Anda.
                   </p>
                 </div>
               </div>
               <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
                 <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[#0F2942]" aria-hidden="true" />
                 <div>
-                  <p className="text-xs font-bold text-[#0F2942]">Ujian Anti-Bocor</p>
+                  <p className="text-xs font-bold text-[#0F2942]">Simulasi CAT Realistis</p>
                   <p className="mt-0.5 text-[11px] leading-snug text-slate-500">
-                    Kunci, bobot TKP 1–5, dan rumus cepat dikunci hingga Rapor Nilai selesai.
+                    Rasakan suasana ujian sesungguhnya. Nilai keluar dulu setelah selesai, baru
+                    pelajari kunci &amp; trik cepatnya.
                   </p>
                 </div>
               </div>
@@ -208,9 +211,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     Masuk ke Akun Peserta
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {cloudReady
-                      ? 'Terhubung ke Supabase Cloud (PKCE Aktif)'
-                      : 'Supabase belum dikonfigurasi · Tersedia Mode Tamu'}
+                    Masuk untuk menyimpan skor &amp; riwayat belajar Anda
                   </p>
                 </div>
                 {canConfigureSupabase && (
@@ -218,7 +219,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     type="button"
                     onClick={onOpenSettings}
                     className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F2942] hover:bg-slate-100"
-                    aria-label="Pengaturan Koneksi Supabase"
+                    aria-label="Pengaturan Awal"
                   >
                     <Database className="h-3.5 w-3.5" aria-hidden="true" />
                     Setup
@@ -317,12 +318,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     <span>
                       {isSubmitting
                         ? 'Menghubungkan ke Google...'
-                        : 'Masuk / Daftar Cepat dengan Google (Gmail)'}
+                        : 'Masuk / Daftar Cepat dengan Google'}
                     </span>
                   </button>
                   <p className="text-center text-[11px] leading-relaxed text-slate-500">
-                    Menggunakan protokol PKCE resmi agar token sesi tidak terekspos di URL dan
-                    riwayat tryout tersinkronisasi aman ke akun Anda.
+                    Praktis dalam satu klik. Data latihan Anda tersimpan aman dan hanya bisa diakses
+                    oleh Anda.
                   </p>
                 </div>
               )}
@@ -482,7 +483,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 </form>
               )}
 
-              {/* Guest Offline Fallback */}
+              {/* Guest Mode Fallback */}
               <div className="mt-6 border-t border-slate-100 pt-5">
                 <button
                   type="button"
@@ -490,11 +491,11 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100"
                 >
                   <WifiOff className="h-4 w-4" aria-hidden="true" />
-                  Lanjutkan Mode Tamu Offline (Tanpa Cloud)
+                  Coba Latihan Tanpa Login
                 </button>
                 <p className="mt-2 text-center text-[11px] text-slate-500">
-                  Mode Tamu menggunakan Engine Deterministik Lokal tanpa akses database Cloud atau
-                  Seeder Studio.
+                  Langsung berlatih tanpa masuk akun. Hasil tryout pada mode ini tidak tersimpan ke
+                  riwayat.
                 </p>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
 import type {
   BankStats,
   Curriculum,
@@ -177,9 +177,52 @@ export async function refreshCurrentUserProfile(): Promise<UserProfile | null> {
   }
 }
 
+/**
+ * Safe storage wrapper for Supabase PKCE code verifier & session persistence.
+ * Falls back to in-memory storage if localStorage is blocked or throws (e.g. restricted WebView).
+ */
+const memoryAuthStorage = new Map<string, string>();
+const safeAuthStorage = {
+  getItem: (key: string): string | null => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem(key);
+      }
+    } catch {
+      // fall through to memory fallback
+    }
+    return memoryAuthStorage.get(key) ?? null;
+  },
+  setItem: (key: string, value: string): void => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(key, value);
+        return;
+      }
+    } catch {
+      // fall through to memory fallback
+    }
+    memoryAuthStorage.set(key, value);
+  },
+  removeItem: (key: string): void => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(key);
+        return;
+      }
+    } catch {
+      // fall through to memory fallback
+    }
+    memoryAuthStorage.delete(key);
+  },
+};
+
 let cachedClient: SupabaseClient | null = null;
 let cachedSignature = '';
 
+/**
+ * Returns the single shared Supabase client instance (never recreated on React re-renders).
+ */
 export function getSupabaseClient(): SupabaseClient | null {
   const cfg = loadSupabaseSettings();
   if (!cfg.enabled || !cfg.url || !cfg.anonKey) return null;
@@ -198,6 +241,7 @@ export function getSupabaseClient(): SupabaseClient | null {
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
+        storage: safeAuthStorage,
       },
     });
     cachedSignature = sig;
@@ -208,10 +252,16 @@ export function getSupabaseClient(): SupabaseClient | null {
 }
 
 /**
- * Fetches authenticated user's profile and authoritative role (`student` | `admin`)
- * strictly from `public.user_profiles`. Never caches or reads `role` from localStorage!
+ * Module-level singleton instance initialized once at startup.
  */
-export async function fetchUserProfile(user: User): Promise<UserProfile> {
+export const supabase: SupabaseClient | null = getSupabaseClient();
+
+/**
+ * Synchronously builds a temporary default profile (strictly role: 'student')
+ * from the verified Supabase Auth session user so the UI can enter LOBBY
+ * immediately without waiting on database RPCs.
+ */
+export function buildDefaultProfileFromUser(user: User): UserProfile {
   const fallbackName =
     (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()) ||
     (typeof user.user_metadata?.name === 'string' && user.user_metadata.name.trim()) ||
@@ -222,13 +272,23 @@ export async function fetchUserProfile(user: User): Promise<UserProfile> {
       : undefined;
   const safeAvatar = rawAvatar && isValidSafeExternalUrl(rawAvatar) ? rawAvatar : undefined;
 
-  const defaultProfile: UserProfile = {
+  return {
     id: user.id,
     email: user.email ?? '',
     fullName: fallbackName,
     role: 'student',
     avatarUrl: safeAvatar,
   };
+}
+
+/**
+ * Fetches authenticated user's profile and authoritative role (`student` | `admin`)
+ * strictly from `public.user_profiles`. Never caches or reads `role` from localStorage!
+ */
+export async function fetchUserProfile(user: User): Promise<UserProfile> {
+  const defaultProfile = buildDefaultProfileFromUser(user);
+  const fallbackName = defaultProfile.fullName;
+  const safeAvatar = defaultProfile.avatarUrl;
 
   const client = getSupabaseClient();
   if (!client || (typeof navigator !== 'undefined' && !navigator.onLine)) {
@@ -301,13 +361,13 @@ export async function signInWithGooglePkce(): Promise<{ error?: unknown }> {
 export async function signInWithEmailPassword(
   email: string,
   password: string
-): Promise<{ user?: User; error?: unknown }> {
+): Promise<{ user?: User; session?: Session; error?: unknown }> {
   const client = getSupabaseClient();
   if (!client) {
     return { error: new Error('Supabase belum dikonfigurasi.') };
   }
   const { data, error } = await client.auth.signInWithPassword({ email, password });
-  return { user: data.user ?? undefined, error };
+  return { user: data.user ?? undefined, session: data.session ?? undefined, error };
 }
 
 export async function signUpWithEmailPassword(

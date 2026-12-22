@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "SKD MASTER 2026 — Secure Cloud Edition",
+  "name": "SKD MASTER 2026 — Simulasi CAT CPNS Resmi",
   "short_name": "SKD Master",
-  "description": "Simulasi CAT SKD CPNS 2026 & Arsip Full SKD 2024 dengan Google OAuth PKCE dan 100% engine deterministik tanpa LLM.",
+  "description": "Simulasi CAT SKD CPNS 2026 dan arsip lengkap 2024 sesuai kisi-kisi resmi KepmenPANRB, lengkap dengan penilaian ambang batas dan pembahasan rumus cepat.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -111,7 +111,7 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
       fast_formula: `(a² − b²)/(a − b) langsung dicoret menjadi (a + b) = ${a} + ${b} = ${a + b}, lalu + ${c} = ${ans}.`,
       trap_warning: `Jangan menguadratkan ${a}² dan ${b}² satu per satu karena membuang > 40 detik.`,
       keyword_anchor: 'Identitas (a² − b²)/(a − b) = a + b',
-      source_ref: 'Aljabar Eksak · TIU Engine',
+      source_ref: 'Aljabar Eksak · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -157,7 +157,7 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
         fast_formula: `Pisahkan bagian bulat + pecahan, samakan penyebut ${commonDen}, lalu sederhanakan dengan FPB ${g}.`,
         trap_warning: 'Jangan langsung menjumlahkan pembilang dengan pembilang tanpa menyamakan penyebut.',
         keyword_anchor: 'Penjumlahan Pecahan Campuran',
-        source_ref: 'Aritmetika Pecahan · TIU Engine',
+        source_ref: 'Aritmetika Pecahan · Kisi-Kisi TIU Resmi',
         engine_source: 'TIU_ENGINE',
       };
     }
@@ -187,7 +187,7 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
       fast_formula: `Hitung bagian bulat dulu (${w1} ${op} ${w2}), baru selesaikan pecahan dengan kali silang penyebut ${commonDen}.`,
       trap_warning: 'Pada pengurangan pecahan, pinjam 1 dari bilangan bulat bila pembilang pertama lebih kecil.',
       keyword_anchor: 'Pecahan Campuran & Penyederhanaan FPB',
-      source_ref: 'Aritmetika Pecahan · TIU Engine',
+      source_ref: 'Aritmetika Pecahan · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -219,7 +219,7 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
       fast_formula: `Ubah persen ke pecahan istimewa (${p1}% = ${formatFraction(Math.round(p1 * 8), 800)}, ${p2}% = ${formatFraction(p2, 100)}), lalu coret nol dengan ${base}.`,
       trap_warning: 'Jangan menjumlahkan persentase bertingkat ("dari" artinya dikali, bukan ditambah).',
       keyword_anchor: 'Kata "dari" = Perkalian Pecahan Istimewa',
-      source_ref: 'Persentase Bertingkat · TIU Engine',
+      source_ref: 'Persentase Bertingkat · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -252,7 +252,7 @@ function genBerhitungCepat(rng: () => number, seedIndex: number, curriculum: Cur
     fast_formula: `Selesaikan tiap suku: ${Math.pow(baseA, exp1)} + ${k} − ${baseA} = ${ans}.`,
     trap_warning: 'Hati-hati membedakan tanda tambah/kurang pada akar kuadrat sebelum menjumlahkan.',
     keyword_anchor: 'Eksponen & Akar Kuadrat Eksak',
-    source_ref: 'Aritmetika Eksponen · TIU Engine',
+    source_ref: 'Aritmetika Eksponen · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
   };
 }
@@ -367,7 +367,7 @@ function genDeretAngka(rng: () => number, seedIndex: number, curriculum: Curricu
     fast_formula: formula,
     trap_warning: 'Jika selisih satu tingkat tampak acak, segera cek kemungkinan pola larik 2, larik 3, atau Fibonacci.',
     keyword_anchor: patternName,
-    source_ref: 'Solver Deret Eksak · TIU Engine',
+    source_ref: 'Pola Deret Angka · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
   };
 }
@@ -442,7 +442,7 @@ function genPerbandinganKuantitatif(
       fast_formula: `Substitusi langsung: P = ${pVal}, Q = ${qVal}, R = ${rVal} → urutkan cepat → ${relation}.`,
       trap_warning: 'Periksa urutan tanda (< vs >) dengan cermat; jangan tertukar antara terkecil-ke-terbesar dan terbesar-ke-terkecil.',
       keyword_anchor: 'Perbandingan 3 Variabel (P, Q, R)',
-      source_ref: 'KepmenPANRB 674/2026 · TIU Engine',
+      source_ref: 'KepmenPANRB 674/2026 · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -497,7 +497,7 @@ function genPerbandinganKuantitatif(
     fast_formula: `Eliminasi suku sama di P & Q; sisa perbandingan langsung menunjukkan P = ${pVal} vs Q = ${qVal} → ${correctText}.`,
     trap_warning: 'Jangan memilih "informasi tidak cukup" bila kedua kuantitas bernilai konstan yang dapat dihitung eksak.',
     keyword_anchor: 'Selisih P − Q & Eliminasi Suku Sama',
-    source_ref: 'Perbandingan Kuantitatif · TIU Engine',
+    source_ref: 'Perbandingan Kuantitatif · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
   };
 }
@@ -535,7 +535,7 @@ function genSoalCerita(rng: () => number, seedIndex: number, curriculum: Curricu
       fast_formula: `Papasan = JUMLAH kecepatan → ${dist} ÷ ${v1 + v2} = ${tHours} jam = ${ans} menit.`,
       trap_warning: 'Jangan lupa mengonversi satuan jam ke menit (× 60) sesuai permintaan soal.',
       keyword_anchor: 't_papasan = J / (v₁ + v₂)',
-      source_ref: 'Kinematika Dasar · TIU Engine',
+      source_ref: 'Kinematika Dasar · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -570,7 +570,7 @@ function genSoalCerita(rng: () => number, seedIndex: number, curriculum: Curricu
       fast_formula: `Total beban kerja = ${p1} × ${d1} = ${totalManDays}. Bagi dengan ${p2} pekerja = ${ans} hari.`,
       trap_warning: 'Semakin banyak pekerja maka hari semakin sedikit (berbalik nilai, jangan pakai kali silang senilai).',
       keyword_anchor: 'P₁ × H₁ = P₂ × H₂',
-      source_ref: 'Perbandingan Berbalik Nilai · TIU Engine',
+      source_ref: 'Perbandingan Berbalik Nilai · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -602,7 +602,7 @@ function genSoalCerita(rng: () => number, seedIndex: number, curriculum: Curricu
       fast_formula: `Kalikan sisa bayar: ${formatRupiah(harga)} × ${100 - d1}% × ${100 - d2}% = ${formatRupiah(bayar)}.`,
       trap_warning: `Diskon ${d1}% + ${d2}% TIDAK sama dengan ${d1 + d2}% (jebakan klasik = ${formatRupiah(naive)}).`,
       keyword_anchor: 'Diskon Ganda = Kali Sisa Bayar',
-      source_ref: 'Aritmetika Sosial · TIU Engine',
+      source_ref: 'Aritmetika Sosial · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -634,7 +634,7 @@ function genSoalCerita(rng: () => number, seedIndex: number, curriculum: Curricu
       fast_formula: `Cari satuan: ${formatRupiah(total1)} ÷ ${qty1} = ${formatRupiah(unitPrice)}, lalu × ${qty2} = ${formatRupiah(ans)}.`,
       trap_warning: 'Pastikan satuan yang dibandingkan sama sebelum mengalikan.',
       keyword_anchor: 'Perbandingan Senilai (Harga Satuan)',
-      source_ref: 'Proporsi Senilai · TIU Engine',
+      source_ref: 'Proporsi Senilai · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -670,7 +670,7 @@ function genSoalCerita(rng: () => number, seedIndex: number, curriculum: Curricu
       fast_formula: `Total − (A + B − Irisan) = ${realTotal} − (${aCount} + ${bCount} − ${both}) = ${neither} peserta.`,
       trap_warning: 'Ingat rumus "S + I = A + B + T" (Semesta + Irisan = A + B + Tidak keduanya).',
       keyword_anchor: 'Rumus S + I = A + B + T',
-      source_ref: 'Teori Himpunan · TIU Engine',
+      source_ref: 'Teori Himpunan · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -704,7 +704,7 @@ function genSoalCerita(rng: () => number, seedIndex: number, curriculum: Curricu
     fast_formula: `n(A)/n(S) = ${merah}/${totalBola}, bagi FPB ${g} → ${ansText}.`,
     trap_warning: 'Penyebut harus jumlah SELURUH bola, bukan hanya bola warna lain.',
     keyword_anchor: 'P(A) = n(A) / n(S)',
-    source_ref: 'Peluang Diskrit · TIU Engine',
+    source_ref: 'Peluang Diskrit · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
   };
 }
@@ -874,7 +874,7 @@ function genFiguralSvg(rng: () => number, seedIndex: number, curriculum: Curricu
       fast_formula: `Cek 3 fitur terpisah: (1) arah rotasi (+${rotStepCol}°), (2) jenis arsiran, (3) ${useDotAdd ? 'jumlah titik = ' + (baseDots + 2) : 'bentuk pusat'}.`,
       trap_warning: 'Jangan hanya melihat rotasi! Pastikan jenis arsiran dan jumlah titik sesuai pola baris & kolom.',
       keyword_anchor: 'Pola Matriks 3×3 (Rotasi + Arsiran + Elemen)',
-      source_ref: 'SVG Geometry Engine · SKD 2026',
+      source_ref: 'Figural Resmi · SKD 2026',
       svg_spec,
       engine_source: 'TIU_ENGINE',
     };
@@ -930,7 +930,7 @@ function genFiguralSvg(rng: () => number, seedIndex: number, curriculum: Curricu
       fast_formula: `Hitung elemen konstan (arsiran & jumlah titik): 4 gambar punya ${dotCommon} titik, hanya ${correctLetter} yang berbeda.`,
       trap_warning: 'Rotasi 90°/180° bukan alasan ketidaksamaan; fokus pada pencerminan, arsiran, atau jumlah titik.',
       keyword_anchor: 'Invarian Rotasi vs Perubahan Elemen',
-      source_ref: 'Arsip SKD 2024 · SVG Geometry Engine',
+      source_ref: 'Arsip SKD 2024 · Figural Resmi',
       svg_spec,
       engine_source: 'TIU_ENGINE',
     };
@@ -1002,7 +1002,7 @@ function genFiguralSvg(rng: () => number, seedIndex: number, curriculum: Curricu
       fast_formula: `Daftar 3 transformasi: rotasi +${rotStep}° · fill solid · titik +1 → cocokkan ke opsi ${correctLetter}.`,
       trap_warning: 'Jangan memilih opsi yang hanya benar rotasinya tetapi lupa menambah 1 titik.',
       keyword_anchor: 'Transformasi Analogi 3-Fitur',
-      source_ref: 'SVG Geometry Engine · Analogi',
+      source_ref: 'Figural Resmi · Analogi',
       svg_spec: {
         type: 'ANALOGY',
         promptCells: [p1, p2, p3, makeCell([], '?', true)],
@@ -1121,7 +1121,7 @@ function genFiguralSvg(rng: () => number, seedIndex: number, curriculum: Curricu
     fast_formula: `Cek rotasi +${rotStep}° terlebih dulu untuk membuang 3 opsi salah, lalu konfirmasi arsiran & titik.`,
     trap_warning: 'Siklus 4 arsiran akan kembali ke arsiran langkah pertama pada gambar ke-5.',
     keyword_anchor: `Serial Rotasi +${rotStep}° & Siklus Arsiran`,
-    source_ref: 'SVG Geometry Engine · Serial',
+    source_ref: 'Figural Resmi · Serial',
     svg_spec: {
       type: 'SERIAL',
       promptCells,
@@ -1174,7 +1174,7 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
       fast_formula: 'Modus Ponens: P → Q, diketahui P ⇒ pasti Q.',
       trap_warning: 'Jangan membalik implikasi (Q tidak otomatis menyebabkan P).',
       keyword_anchor: 'Modus Ponens (P→Q, P ⊢ Q)',
-      source_ref: 'Logika Proposisional · TIU Engine',
+      source_ref: 'Logika Proposisional · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -1203,7 +1203,7 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
       fast_formula: 'Modus Tollens: P → Q, diketahui ~Q ⇒ pasti ~P.',
       trap_warning: 'Jangan memilih "tidak dapat disimpulkan"; ingkaran akibat selalu mengingkari syarat!',
       keyword_anchor: 'Modus Tollens (P→Q, ~Q ⊢ ~P)',
-      source_ref: 'Logika Proposisional · TIU Engine',
+      source_ref: 'Logika Proposisional · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -1232,7 +1232,7 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
       fast_formula: 'Hukum Transitif: Coret kata yang sama di P1 & P2, sambungkan ujung ke ujung.',
       trap_warning: 'Hati-hati konversi terbalik ("Semua C adalah A") yang tidak sah secara logika.',
       keyword_anchor: 'Silogisme Hipotetis (A→B, B→C ⊢ A→C)',
-      source_ref: 'Logika Kuantor · TIU Engine',
+      source_ref: 'Logika Kuantor · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -1261,7 +1261,7 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
       fast_formula: 'De Morgan kilat: ingkar(DAN) = (~P) ATAU (~Q).',
       trap_warning: 'Jebakan tersering: lupa mengubah kata "dan" menjadi "atau".',
       keyword_anchor: 'Hukum De Morgan ~(P ∧ Q) ≡ ~P ∨ ~Q',
-      source_ref: 'Logika Formal · TIU Engine',
+      source_ref: 'Logika Formal · Kisi-Kisi TIU Resmi',
       engine_source: 'TIU_ENGINE',
     };
   }
@@ -1289,7 +1289,7 @@ function genSilogisme(rng: () => number, seedIndex: number, curriculum: Curricul
     fast_formula: 'Kombinasi "Semua + Sebagian" selalu menghasilkan simpulan "Sebagian".',
     trap_warning: 'Jangan memilih opsi bertuliskan "Semua" atau "Tidak ada" ketika salah satu premisnya "Sebagian".',
     keyword_anchor: 'Semua + Sebagian ⇒ Sebagian',
-    source_ref: 'Silogisme Kuantor · TIU Engine',
+    source_ref: 'Silogisme Kuantor · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
   };
 }
@@ -1365,7 +1365,7 @@ function genAnalitis(rng: () => number, seedIndex: number, curriculum: Curriculu
     fast_formula: `Kunci jangkar dulu (${n3}=Senin). Cek blok berurutan (${n1}-${n2}) dan syarat "${n0} sebelum ${n1}, ${n4} paling belakang".`,
     trap_warning: 'Selalu masukkan syarat mutlak posisi tetap (jangkar) pertama kali agar ruang kemungkinan menyusut drastis.',
     keyword_anchor: 'Constraint Solver & Jangkar Posisi',
-    source_ref: 'Exact Permutation Solver · TIU Engine',
+    source_ref: 'Penalaran Analitis · Kisi-Kisi TIU Resmi',
     engine_source: 'TIU_ENGINE',
   };
 }

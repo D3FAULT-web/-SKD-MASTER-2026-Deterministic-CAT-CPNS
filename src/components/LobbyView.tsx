@@ -49,8 +49,8 @@ const SUBTOPIC_PRESETS: Array<{ category: QuestionCategory; label: string; desc:
   { category: 'TWK', label: 'Bahasa Indonesia & EYD V', desc: 'Kata baku KBBI, kalimat efektif & refleksi paragraf', count: 15 },
   { category: 'TIU', label: 'Berhitung Cepat & Deret', desc: 'Aljabar, pecahan campuran, persen & 6 pola deret', count: 15 },
   { category: 'TIU', label: 'Perbandingan & Soal Cerita', desc: 'P, Q, R (3 variabel), kecepatan, pekerja, diskon ganda', count: 15 },
-  { category: 'TIU', label: 'Figural SVG & Matriks 3×3', desc: 'Serial, analogi, ketidaksamaan & matriks rotasi', count: 15 },
-  { category: 'TIU', label: 'Silogisme & Analitis', desc: 'Modus Ponens/Tollens, De Morgan & constraint solver', count: 15 },
+  { category: 'TIU', label: 'Figural & Matriks 3×3', desc: 'Serial, analogi, ketidaksamaan & matriks rotasi', count: 15 },
+  { category: 'TIU', label: 'Silogisme & Analitis', desc: 'Penarikan kesimpulan, urutan & penalaran posisi', count: 15 },
   { category: 'TKP', label: 'Adaptasi TIK & Pelayanan', desc: 'Keamanan siber, transformasi digital & layanan inklusif', count: 15 },
   { category: 'TKP', label: 'Anti-Radikalisme & Sosbud', desc: 'Moderasi, jejaring lintas unit & profesionalisme', count: 15 },
 ];
@@ -96,15 +96,16 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 lg:col-span-7">
           <div>
             <p className="text-xs font-medium text-slate-500">
-              <span>KepmenPANRB No. 674/2026 &amp; Arsip No. 321/2024</span>
-              <span className="mx-2" aria-hidden="true">·</span>
-              <span>100% Deterministik Tanpa LLM</span>
+              <span>Sesuai Kisi-Kisi Resmi</span>
+              <span className="mx-2" aria-hidden="true">•</span>
+              <span>Pembahasan &amp; Rumus Cepat Terverifikasi</span>
             </p>
             <h1 className="mt-3 max-w-xl font-display text-3xl font-extrabold tracking-tight text-[#0F2942] sm:text-4xl [text-wrap:balance]">
               Simulasi CAT SKD CPNS 2026 &amp; Arsip 2024
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
-              Bank soal terkomputasi eksak untuk TWK, TIU Numerik/Figural SVG/Logika, dan matriks psikometrik TKP dengan alur anti-bocor jawaban serta skoring resmi BKN.
+              Paket tryout lengkap TWK, TIU, dan TKP dengan tampilan CAT realistis, analisis
+              ketepatan waktu, serta pembinaan langkah demi langkah.
             </p>
 
             {/* Curriculum Selector */}
@@ -174,7 +175,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 ? 'Mulai Tryout Penuh 110 Soal'
                 : selectedMode === 'SUBTOPIC_FOCUS'
                 ? 'Mulai Latihan Fokus'
-                : 'Ulangi Remediation Deck'}
+                : 'Ulangi Soal Salah & Lambat'}
             </button>
           </div>
         </div>
@@ -228,13 +229,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <RotateCcw className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" aria-hidden="true" />
                 <div className="flex-1">
                   <p className="text-sm font-semibold text-[#0F2942]">
-                    Smart Remediation Deck{' '}
+                    Latihan Ulang Soal Salah &amp; Lambat{' '}
                     <span className="font-mono text-xs font-normal text-slate-500 tabular-nums">
                       ({remediationItems.length} soal)
                     </span>
                   </p>
                   <p className="text-xs text-slate-500">
-                    Otomatis mengulang soal salah, TKP &lt; 5, atau lambat &gt; 65 dtk
+                    Otomatis mengumpulkan soal yang masih salah atau butuh waktu &gt; 65 detik agar makin dikuasai
                   </p>
                 </div>
               </button>
@@ -335,7 +336,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </div>
       </section>
 
-      {/* Gaya Penyajian Rumus Cepat Deterministik (4 Mentor) */}
+      {/* Gaya Penyajian Rumus Cepat (4 Mentor) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -343,7 +344,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               Gaya Penyajian Rumus Cepat (Pembahasan)
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Template pedagogis deterministik tanpa LLM untuk menyajikan trik &lt; 45 detik di layar Pembahasan.
+              Panduan pembahasan terstruktur untuk membantu memahami trik pengerjaan &lt; 45 detik.
             </p>
           </div>
           <button
@@ -422,7 +423,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               <div>
                 <h3 className="font-display text-base font-bold text-[#0F2942]">Mentor Hub</h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  4 channel YouTube resmi &amp; gaya penyajian rumus cepat deterministik.
+                  4 referensi kanal YouTube belajar CPNS beserta gaya pembahasan rumus cepat.
                 </p>
               </div>
             </button>

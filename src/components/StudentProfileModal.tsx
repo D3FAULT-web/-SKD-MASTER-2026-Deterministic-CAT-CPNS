@@ -1,7 +1,6 @@
 import React from 'react';
-import { Cloud, CloudOff, LogOut, Type, User, Volume2, X } from 'lucide-react';
+import { LogOut, ShieldCheck, Type, User, Volume2, WifiOff, X } from 'lucide-react';
 import type { BankStats, UserProfile } from '../types/skd';
-import { formatCloudStatusLabel } from '../lib/authValidation';
 
 interface StudentProfileModalProps {
   open: boolean;
@@ -37,17 +36,14 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
   if (!open) return null;
 
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
-  const statusLabel = formatCloudStatusLabel({
-    isCloudAuthenticated,
-    isSupabaseConfigured,
-    isOnline,
-    source: stats.source,
-    total: stats.total,
-    compact: false,
-  });
+  const statusLabel = !isCloudAuthenticated
+    ? 'Mode Latihan Tanpa Login'
+    : isOnline
+    ? 'Akun Aktif — Progres Tersimpan'
+    : 'Terhubung Terbatas (Periksa Internet)';
 
-  const displayName = userProfile?.fullName ?? 'Peserta Mode Tamu';
-  const displayEmail = userProfile?.email ?? 'Belum masuk dengan akun Gmail';
+  const displayName = userProfile?.fullName ?? 'Peserta Tamu';
+  const displayEmail = userProfile?.email ?? 'Belum masuk ke akun';
   const initials = displayName
     .split(/\s+/)
     .slice(0, 2)
@@ -107,16 +103,16 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
               </span>
             </div>
             <div className="flex items-start justify-between gap-3 border-t border-slate-200/70 pt-2">
-              <span className="text-slate-500 shrink-0">Status Koneksi</span>
+              <span className="text-slate-500 shrink-0">Status Akun</span>
               <span
                 className={`inline-flex items-center gap-1.5 text-right font-semibold ${
                   isCloudAuthenticated && isOnline ? 'text-emerald-700' : 'text-slate-700'
                 }`}
               >
                 {isCloudAuthenticated && isOnline ? (
-                  <Cloud className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 ) : (
-                  <CloudOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 )}
                 <span>{statusLabel}</span>
               </span>
@@ -194,7 +190,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
             className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-700"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            {isCloudAuthenticated ? 'Keluar / Sign Out' : 'Kembali ke Layar Masuk'}
+            {isCloudAuthenticated ? 'Keluar' : 'Masuk ke Akun'}
           </button>
         </div>
       </div>

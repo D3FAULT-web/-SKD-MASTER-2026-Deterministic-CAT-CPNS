@@ -329,5 +329,19 @@ test('cloud status badge displays exact waiting message for 0-question Supabase 
   assert.equal(guest, 'Mode Tamu Offline');
 });
 
+test('PKCE OAuth error URLs produce clear actionable Indonesian messages without raw leakage', () => {
+  const pkceErr = extractSafeOAuthErrorFromUrl('?error=invalid_grant&error_description=both+auth+code+and+code+verifier+should+be+non-empty', '');
+  assert.ok(pkceErr && /verifikasi peramban/i.test(pkceErr));
+  assert.ok(!/both auth code|PKCE|localStorage/i.test(pkceErr));
 
+  const stateErr = extractSafeOAuthErrorFromUrl('?error=bad_oauth_state&error_description=OAuth+state+parameter+missing', '');
+  assert.ok(stateErr && /kedaluwarsa|tab berbeda/i.test(stateErr));
 
+  const redirectErr = extractSafeOAuthErrorFromUrl('?error=redirect_uri_mismatch', '');
+  assert.ok(redirectErr && /pengelola aplikasi/i.test(redirectErr));
+  assert.ok(!/Supabase|OAuth/i.test(redirectErr));
+
+  const exchangeErr = extractSafeOAuthErrorFromUrl('?error=server_error&error_description=Unable+to+exchange+external+code', '');
+  assert.ok(exchangeErr && /belum berhasil tersambung/i.test(exchangeErr));
+  assert.ok(!/Supabase|token/i.test(exchangeErr));
+});

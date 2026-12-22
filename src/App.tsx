@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, Cloud, CloudOff, Home, Layers, User, Users } from 'lucide-react';
+import type { Session } from '@supabase/supabase-js';
+import { BookOpen, Cloud, CloudOff, Home, Layers, LogOut, User, Users } from 'lucide-react';
 import {
   FORMATION_CONFIGS,
   type AnswerRecord,
@@ -25,8 +26,10 @@ import { buildRemediationItems, evaluateExam } from './engines/scoringEngine';
 import {
   extractSafeOAuthErrorFromUrl,
   formatCloudStatusLabel,
+  mapSafeAuthError,
 } from './lib/authValidation';
 import {
+  buildDefaultProfileFromUser,
   fetchBalancedExamFromSupabase,
   fetchBankStats,
   fetchUserProfile,
@@ -64,9 +67,10 @@ const EMPTY_STATS: BankStats = {
 
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('AUTH');
-  const [authMode, setAuthMode] = useState<AuthMode>('unauthenticated');
+  const [session, setSession] = useState<Session | null>(null);
+  const [guestOffline, setGuestOffline] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [authInitializing, setAuthInitializing] = useState(true);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
   const [oauthUrlError, setOauthUrlError] = useState<string | null>(null);
   const [settingsTick, setSettingsTick] = useState(0);
 
@@ -112,7 +116,15 @@ export default function App() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   // Authoritative server-side role gate: NEVER derived from localStorage!
-  const isCloudAuthenticated = authMode === 'cloud' && Boolean(userProfile);
+  // Valid Supabase session immediately grants cloud access with safe temporary role: 'student'.
+  const activeUser = session?.user ?? null;
+  const activeUserId = activeUser?.id ?? null;
+  const isCloudAuthenticated = Boolean(activeUser) && !guestOffline;
+  const authMode: AuthMode = isCloudAuthenticated
+    ? 'cloud'
+    : guestOffline
+    ? 'guest_offline'
+    : 'unauthenticated';
   const isAdmin = isCloudAuthenticated && userProfile?.role === 'admin';
   const envSupabaseReady = hasEnvSupabaseConfig();
   const cloudConfigured = isSupabaseConfigured();
@@ -122,46 +134,44 @@ export default function App() {
   const canAccessSupabaseConfig = isAdmin || !envSupabaseReady;
 
   const refreshStatsAndRole = useCallback(async () => {
-    const [stats, syncedProfile] = await Promise.all([
-      fetchBankStats(isCloudAuthenticated, { allowEnvCheck: envSupabaseReady }),
-      isCloudAuthenticated ? refreshCurrentUserProfile() : Promise.resolve(null),
-    ]);
-    setBankStats(stats);
-    if (syncedProfile) {
-      setUserProfile(syncedProfile);
-    }
-  }, [envSupabaseReady, isCloudAuthenticated]);
-
-  const hydrateUserSession = useCallback(async () => {
-    const client = getSupabaseClient();
-    if (!client) {
-      setAuthInitializing(false);
-      return;
-    }
     try {
-      const { data } = await client.auth.getSession();
-      const user = data.session?.user;
-      if (user) {
-        const profile = await fetchUserProfile(user);
-        setUserProfile(profile);
-        setAuthMode('cloud');
-        setAttemptHistory(loadAttemptsHistory());
-        setRemediationItems(loadRemediationDeck());
-        setScreen((prev) => (prev === 'AUTH' ? 'LOBBY' : prev));
-        // Immediately sync bank stats & role once session is active
-        const stats = await fetchBankStats(true, { allowEnvCheck: true });
-        setBankStats(stats);
+      const [stats, syncedProfile] = await Promise.all([
+        fetchBankStats(isCloudAuthenticated, { allowEnvCheck: envSupabaseReady }),
+        isCloudAuthenticated
+          ? activeUser
+            ? fetchUserProfile(activeUser)
+            : refreshCurrentUserProfile()
+          : Promise.resolve(null),
+      ]);
+      setBankStats(stats);
+      if (syncedProfile) {
+        setUserProfile(syncedProfile);
       }
     } catch {
-      // Fail closed to AUTH screen
-    } finally {
-      setAuthInitializing(false);
+      // Never kick user back to AUTH on slow/failed stats or profile refresh
     }
+  }, [activeUser, envSupabaseReady, isCloudAuthenticated]);
+
+  const applyAuthenticatedSession = useCallback((nextSession: Session) => {
+    setSession(nextSession);
+    setGuestOffline(false);
+    setUserProfile((prev) =>
+      prev && prev.id === nextSession.user.id
+        ? prev
+        : buildDefaultProfileFromUser(nextSession.user)
+    );
+    setOauthUrlError(null);
+    setScreen((prev) => (prev === 'AUTH' ? 'LOBBY' : prev));
   }, []);
 
-  // Capture OAuth URL errors safely & subscribe to real-time Supabase Auth changes
+  // 1) Initial session verification (including PKCE ?code= exchange) + SYNCHRONOUS onAuthStateChange listener.
+  //    CRITICAL: Zero awaited supabase.from() / supabase.rpc() calls inside onAuthStateChange to avoid v2 auth lock deadlocks!
   useEffect(() => {
+    let mounted = true;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hasAuthCode = searchParams.has('code');
     const safeErr = extractSafeOAuthErrorFromUrl(window.location.search, window.location.hash);
+
     if (safeErr) {
       setOauthUrlError(safeErr);
       try {
@@ -171,61 +181,129 @@ export default function App() {
       }
     }
 
-    let unsubscribe: (() => void) | undefined;
     const client = getSupabaseClient();
-
-    if (client) {
-      hydrateUserSession();
-      const { data } = client.auth.onAuthStateChange(async (event, session) => {
-        if (event === 'SIGNED_OUT' || !session?.user) {
-          if (event === 'SIGNED_OUT') {
-            setUserProfile(null);
-            setAuthMode('unauthenticated');
-            setIsSettingsOpen(false);
-            setIsProfileOpen(false);
-            setScreen('AUTH');
-          }
-          return;
-        }
-        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-          const profile = await fetchUserProfile(session.user);
-          setUserProfile(profile);
-          setAuthMode('cloud');
-          setAttemptHistory(loadAttemptsHistory());
-          setRemediationItems(loadRemediationDeck());
-          setScreen((prev) => (prev === 'AUTH' ? 'LOBBY' : prev));
-          const stats = await fetchBankStats(true, { allowEnvCheck: true });
-          setBankStats(stats);
-          if (window.location.search.includes('code=')) {
-            try {
-              window.history.replaceState({}, document.title, window.location.pathname);
-            } catch {
-              // ignore
-            }
-          }
-        }
-      });
-      unsubscribe = () => data.subscription.unsubscribe();
-    } else {
-      setAuthInitializing(false);
+    if (!client) {
+      setIsAuthChecking(false);
+      return;
     }
+
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted) return;
+
+      if (event === 'SIGNED_OUT') {
+        setSession(null);
+        setUserProfile(null);
+        setGuestOffline(false);
+        setIsSettingsOpen(false);
+        setIsProfileOpen(false);
+        setScreen('AUTH');
+        setIsAuthChecking(false);
+        return;
+      }
+
+      if (nextSession?.user) {
+        setSession(nextSession);
+        setGuestOffline(false);
+        setUserProfile((prev) =>
+          prev && prev.id === nextSession.user.id
+            ? prev
+            : buildDefaultProfileFromUser(nextSession.user)
+        );
+        setOauthUrlError(null);
+        setScreen((prev) => (prev === 'AUTH' ? 'LOBBY' : prev));
+        if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
+          setIsAuthChecking(false);
+        }
+      } else if (event === 'INITIAL_SESSION' && !hasAuthCode) {
+        setSession(null);
+        setIsAuthChecking(false);
+      }
+    });
+
+    const checkInitialSession = async () => {
+      try {
+        const { data, error } = await client.auth.getSession();
+        if (!mounted) return;
+
+        if (error) {
+          setOauthUrlError((prev) => prev ?? mapSafeAuthError(error, 'oauth'));
+        }
+
+        const initialSession = data.session;
+        if (initialSession?.user) {
+          setSession(initialSession);
+          setGuestOffline(false);
+          setUserProfile((prev) =>
+            prev && prev.id === initialSession.user.id
+              ? prev
+              : buildDefaultProfileFromUser(initialSession.user)
+          );
+          setScreen((prev) => (prev === 'AUTH' ? 'LOBBY' : prev));
+        }
+
+        if (hasAuthCode && !safeErr) {
+          try {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } catch {
+            // ignore
+          }
+        }
+      } catch (err) {
+        if (!mounted) return;
+        if (hasAuthCode) {
+          setOauthUrlError((prev) => prev ?? mapSafeAuthError(err, 'oauth'));
+        }
+      } finally {
+        if (mounted) {
+          setIsAuthChecking(false);
+        }
+      }
+    };
+
+    void checkInitialSession();
 
     return () => {
-      unsubscribe?.();
+      mounted = false;
+      subscription.unsubscribe();
     };
-  }, [hydrateUserSession, settingsTick]);
+  }, [settingsTick]);
 
-  // Immediately fetch bank stats when env URL is present and auth state changes
+  // 2) Separate database hydration effect watching session?.user?.id (anti-deadlock).
+  //    Never kicks user back to 'AUTH' or calls signOut() if profile/RPC is slow or fails.
   useEffect(() => {
-    if (authMode !== 'unauthenticated' && isCloudAuthenticated) {
-      refreshStatsAndRole();
-    }
-  }, [authMode, isCloudAuthenticated, refreshStatsAndRole]);
+    if (!activeUserId || guestOffline || !activeUser) return;
+    let cancelled = false;
+
+    setAttemptHistory(loadAttemptsHistory());
+    setRemediationItems(loadRemediationDeck());
+
+    const hydrateProfileAndStats = async () => {
+      try {
+        const [profile, stats] = await Promise.all([
+          fetchUserProfile(activeUser),
+          fetchBankStats(true, { allowEnvCheck: true }),
+        ]);
+        if (cancelled) return;
+        setUserProfile(profile);
+        setBankStats(stats);
+      } catch {
+        // Keep user logged in with default temporary role: 'student'
+      }
+    };
+
+    void hydrateProfileAndStats();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeUserId, guestOffline]);
 
   useEffect(() => {
     const onOnlineChange = () => {
       if (isCloudAuthenticated) {
-        refreshStatsAndRole();
+        void refreshStatsAndRole();
       }
     };
     window.addEventListener('online', onOnlineChange);
@@ -245,7 +323,7 @@ export default function App() {
 
   const handleEnterGuestOffline = () => {
     setUserProfile(null);
-    setAuthMode('guest_offline');
+    setGuestOffline(true);
     setIsSettingsOpen(false);
     setAttemptHistory(loadAttemptsHistory());
     setRemediationItems(loadRemediationDeck());
@@ -254,10 +332,25 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
+  const handleEmailAuthSuccess = (nextSession?: Session) => {
+    if (nextSession?.user) {
+      applyAuthenticatedSession(nextSession);
+      return;
+    }
+    const client = getSupabaseClient();
+    if (!client) return;
+    void client.auth.getSession().then(({ data }) => {
+      if (data.session?.user) {
+        applyAuthenticatedSession(data.session);
+      }
+    });
+  };
+
   const handleSignOut = async () => {
     await signOutAndClearUserCache();
+    setSession(null);
     setUserProfile(null);
-    setAuthMode('unauthenticated');
+    setGuestOffline(false);
     setExamQuestions([]);
     setCurrentReport(null);
     setReviewUnlockedForAttemptId(null);
@@ -437,14 +530,18 @@ export default function App() {
   }, [screen]);
 
   const isExamActive = screen === 'EXAM';
-  const showAuthScreen = screen === 'AUTH' || authMode === 'unauthenticated';
+  const showAuthScreen = !isAuthChecking && (authMode === 'unauthenticated' || screen === 'AUTH');
 
-  if (authInitializing) {
+  if (isAuthChecking) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F4F6F9] px-4">
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-5 text-center">
+        <div
+          className="rounded-2xl border border-slate-200 bg-white px-6 py-5 text-center shadow-sm"
+          role="status"
+          aria-live="polite"
+        >
           <p className="font-display text-base font-bold text-[#0F2942]">SKD MASTER 2026</p>
-          <p className="mt-1 text-xs text-slate-500">Memverifikasi sesi autentikasi PKCE...</p>
+          <p className="mt-1 text-xs text-slate-500">Menyiapkan akun Anda...</p>
         </div>
       </div>
     );
@@ -459,7 +556,7 @@ export default function App() {
           onDismissOAuthError={() => setOauthUrlError(null)}
           onEnterGuestOffline={handleEnterGuestOffline}
           onOpenSettings={handleOpenSettingsSafe}
-          onEmailAuthSuccess={hydrateUserSession}
+          onEmailAuthSuccess={handleEmailAuthSuccess}
         />
       ) : (
         <>
@@ -500,7 +597,7 @@ export default function App() {
                   })}
                 </nav>
 
-                {/* Zone 3: Cloud status badge (Admin opens Supabase config; Student/Guest opens Profil Peserta) */}
+                {/* Zone 3: Admin sees Cloud status; Student/Guest sees clean Akun Peserta + Keluar */}
                 <div className="flex items-center gap-2 shrink-0">
                   {isAdmin && (
                     <button
@@ -523,37 +620,54 @@ export default function App() {
                     </button>
                   )}
 
-                  {/* Profile Button (Student & Guest see ONLY Profil Peserta — zero Supabase config/SQL!) */}
+                  {/* Profile Button (Student & Guest see clean Akun Peserta / avatar — zero technical jargon!) */}
                   <button
                     type="button"
                     onClick={() => setIsProfileOpen(true)}
-                    title={statusBadgeFull}
+                    title={isAdmin ? statusBadgeFull : 'Buka Profil Peserta'}
                     className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-[#0F2942] transition-colors hover:bg-slate-100 whitespace-nowrap shrink-0 sm:px-3"
                     aria-label="Buka Profil Peserta"
                   >
-                    {!isAdmin &&
-                      (isCloudAuthenticated && isOnline ? (
-                        <Cloud className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                      ) : (
-                        <User className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
-                      ))}
-                    {isAdmin && <User className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />}
+                    {userProfile?.avatarUrl && isCloudAuthenticated ? (
+                      <img
+                        src={userProfile.avatarUrl}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="h-5 w-5 rounded-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                    )}
                     <span className="hidden sm:inline">
                       {isCloudAuthenticated
                         ? isAdmin
                           ? 'Profil Admin'
-                          : userProfile?.fullName.split(' ')[0] ?? 'Profil Peserta'
+                          : userProfile?.fullName.split(' ')[0] || 'Akun Peserta'
                         : 'Mode Tamu'}
                     </span>
                   </button>
+
+                  {isCloudAuthenticated && !isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void handleSignOut();
+                      }}
+                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-red-700 whitespace-nowrap shrink-0 sm:px-3"
+                      aria-label="Keluar"
+                    >
+                      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Keluar</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </header>
           )}
 
-          {/* Subtle Cloud status bar for logged-in users when DB has 0 questions */}
+          {/* Subtle Cloud status bar for Admin only when DB has 0 questions */}
           {!isExamActive &&
-            isCloudAuthenticated &&
+            isAdmin &&
             isOnline &&
             cloudConfigured &&
             bankStats.total === 0 && (
@@ -643,7 +757,7 @@ export default function App() {
             <footer className="hidden border-t border-slate-200 bg-white md:block">
               <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4 text-xs text-slate-500">
                 <p>
-                  SKD MASTER 2026 — Secure Cloud Edition · 100% Non-LLM · PKCE OAuth &amp; PWA Ready
+                  SKD MASTER 2026 · Siap Hadapi Tes CPNS dengan Sistem CAT Resmi
                 </p>
                 <div className="flex items-center gap-3">
                   <PWAInstallButton compact />

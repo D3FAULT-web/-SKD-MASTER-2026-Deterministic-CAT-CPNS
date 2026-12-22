@@ -150,13 +150,28 @@ export function mapSafeAuthError(
   if (rawMsg.includes('access_denied') || rawMsg.includes('cancel')) {
     return 'Proses masuk dengan Google dibatalkan. Anda dapat mencoba lagi kapan saja.';
   }
+  if (rawMsg.includes('bad_oauth_state') || rawMsg.includes('flow state')) {
+    return 'Sesi masuk Google sudah kedaluwarsa atau dibuka di tab berbeda. Silakan ulangi proses masuk dengan Google.';
+  }
+  if (rawMsg.includes('code verifier') || rawMsg.includes('pkce')) {
+    return 'Sesi verifikasi peramban belum cocok. Pastikan data situs tidak diblokir lalu coba masuk dengan Google kembali.';
+  }
+  if (rawMsg.includes('redirect_uri_mismatch') || rawMsg.includes('redirect url')) {
+    return 'Alamat pengembalian login Google belum aktif. Silakan hubungi pengelola aplikasi.';
+  }
+  if (rawMsg.includes('unable to exchange') || rawMsg.includes('server_error')) {
+    return 'Proses masuk dengan Google belum berhasil tersambung. Silakan coba kembali beberapa saat lagi.';
+  }
+  if (rawMsg.includes('signup_disabled')) {
+    return 'Pendaftaran akun baru sedang ditutup sementara.';
+  }
   if (rawMsg.includes('provider') && rawMsg.includes('not enabled')) {
-    return 'Provider Google OAuth belum diaktifkan pada proyek Supabase Anda. Aktifkan di Authentication → Providers → Google.';
+    return 'Layanan masuk dengan Google sedang belum aktif. Anda dapat masuk dengan email atau mencoba latihan tanpa login.';
   }
   if (context === 'oauth') {
-    return 'Autentikasi Google belum berhasil diselesaikan. Silakan coba lagi atau masuk dengan email dan kata sandi.';
+    return 'Proses masuk dengan Google belum berhasil diselesaikan. Silakan coba lagi atau masuk dengan email dan kata sandi.';
   }
-  return 'Autentikasi gagal diproses. Silakan coba kembali beberapa saat lagi.';
+  return 'Permintaan masuk belum berhasil diproses. Silakan coba kembali beberapa saat lagi.';
 }
 
 /**

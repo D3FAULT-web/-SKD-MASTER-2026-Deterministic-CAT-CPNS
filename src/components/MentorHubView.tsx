@@ -21,7 +21,7 @@ export const MentorHubView: React.FC<MentorHubViewProps> = ({
     <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <p className="text-xs font-medium text-slate-500">
-          Direktori Channel Resmi · Template Pedagogis Deterministik (Tanpa LLM)
+          Direktori Kanal Belajar • Panduan Pembahasan &amp; Rumus Cepat
         </p>
         <h1 className="mt-1.5 font-display text-2xl font-extrabold text-[#0F2942]">
           Mentor Hub &amp; Gaya Rumus Cepat
